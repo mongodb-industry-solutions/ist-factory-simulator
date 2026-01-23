@@ -1,0 +1,245 @@
+# Factory Simulator - Unified Namespace System
+
+A complete Industry 4.0 factory simulator implementing ISA-95 architecture with Unified Namespace (UNS) for EV battery module production.
+
+## 🏭 Architecture Overview
+
+![Architecture Diagram](Architecture.png)
+
+## 🚀 Features
+
+### ISA-95 Compliance
+- **Level 4**: ERP integration ready 
+- **Level 3**: MES integration 
+- **Level 2**: SCADA system with real-time control
+- **Level 1**: Simulated production equipment
+
+### Unified Namespace (UNS)
+- Complete genealogy tracking (cell → module → order)
+- Event-driven architecture via MQTT
+- Real-time data aggregation
+- Full traceability 
+
+### Production Process
+
+![Process Overview](Process%20Overview.png)
+
+Simulates EV battery module assembly:
+1. **Cell Screening** - Test voltage and internal resistance
+2. **Tab Processing** - Prepare cell tabs
+3. **Z-Fold Stacking** - Assemble 4 cells
+4. **Module Pre-Assembly** - Mechanical alignment
+5. **Laser Tab Welding** - 24 weld points
+6. **Ultrasonic Busbar Welding** - Electrical connections
+7. **TIM Dispensing & Cooling Plate** - Thermal management
+8. **Pouch Sealing** - Hermetic seal
+9. **Helium Leak Test** - Seal integrity
+10. **Pack EOL Test** - Final electrical validation
+
+
+## 📋 Prerequisites
+
+- Python 3.9+
+- MongoDB 
+- Mosquitto MQTT Broker
+- Docker & Docker Compose (for Libre MES)
+- macOS or Linux
+
+## 🛠️ Installation
+
+### 1. Clone Repository
+```bash
+git clone https://github.com/yourusername/factory-simulators.git
+cd factory-simulators
+```
+
+### 2. Install Dependencies
+
+**System packages:**
+```bash
+# macOS
+brew install mongodb-community mosquitto
+
+# Start services
+brew services start mongodb-community
+brew services start mosquitto
+```
+
+**Python packages:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 3. Configure Environment
+
+Create `.env` file:
+```bash
+cp .env.example .env
+```
+
+Edit `.env` with your settings:
+```bash
+# MQTT Configuration
+MQTT_HOST=localhost
+MQTT_PORT=1883
+
+# MongoDB Configuration
+MONGO_URI=mongodb://localhost:27017/
+MONGO_DB=factory_sim
+
+# InfluxDB Configuration (Libre MES)
+INFLUX_HOST=localhost
+INFLUX_PORT=8086
+INFLUXDB_DB=smart_factory
+INFLUXDB_USER=(get from Libre MES documentation)
+INFLUXDB_USER_PASSWORD=(get from Libre MES documentation)
+
+# Libre MES Postgres
+LIBRE_PG_HOST=localhost
+LIBRE_PG_PORT=5432
+LIBRE_PG_USER=(get from Libre MES documentation)
+LIBRE_PG_PASS=(get from Libre MES documentation)
+
+# Factory Configuration
+FACTORY_SITE=Site
+FACTORY_AREA=Area
+FACTORY_LINE=Line
+```
+
+### 4. Start Libre MES
+
+```bash
+cd libre
+docker-compose up -d
+```
+
+Access Libre at http://localhost:3000 (Grafana)
+
+## Quick Start
+
+### 1. Start All Services
+```bash
+./run_all.sh
+```
+
+This starts:
+- MongoDB (if not running)
+- SCADA UI (http://localhost:5003)
+- MQTT → MongoDB consumer
+- MQTT → InfluxDB bridge
+- MES → MQTT bridge
+- Production units aggregator
+
+### 2. Create Production Order in Libre MES
+
+1. Go to http://localhost:3000
+2. Login (default credentials in Libre docs)
+3. Create a new order:
+   - Product: `1` (EV-PM-4C-S)
+   - Quantity: 3
+   - Set status to **Running**
+
+### 3. Run Production
+
+1. Open SCADA: http://localhost:5003
+2. Click **Start** button
+3. Watch batches complete automatically in MES
+4. Order auto-completes when target quantity reached. Its important you click STOP in SCADA when MES completes the order
+
+### 4. View Results
+
+**Grafana Dashboards:**
+- http://localhost:3000 - OEE, performance, quality
+
+**MongoDB (Traceability):**
+```bash
+mongosh factory_sim
+db.production_units.find().pretty()
+```
+
+
+## 📊 Data Model
+
+### MongoDB Collections
+
+**`production_units`** - Unified Namespace (UNS)
+```json
+{
+  "_id": "ObjectId",
+  "batch_id": 1,
+  "order": { "id": "000010", "product_id": "1", "quantity": 3 },
+  "cells": [
+    { "cell_id": 1, "ocv_v": 3.75, "ir_milliohm": 2.1, "grade": "A" },
+    ...
+  ],
+  "process": {
+    "z_fold": { "timestamp": "...", "layer_count": 4 },
+    "laser_welding": { "laser_power_w": 800, "weld_ok": true },
+    ...
+  },
+  "final_status": "pass",
+  "defects": [],
+  "line_performance": { "oee_pct": 98.5 }
+}
+```
+
+**`machine_events`** - Raw event log
+```json
+{
+  "event_id": "uuid",
+  "station": "Pack EOL Test",
+  "batch_id": 1,
+  "metrics": { "pack_voltage_v": 14.8, "pass": true },
+  "ts": "2026-01-23T10:30:00Z"
+}
+```
+
+## Configuration
+
+### Cycle Times
+Edit `app.py` to adjust station cycle times:
+```python
+CYCLE_TIME_MIN = 1  # seconds between batches
+```
+
+### Product Configuration
+Products are configured in Libre MES (Postgres):
+- Product ID `1`: EV-PM-4C-S (4-cell series)
+- Product ID `2`: EV-PM-4C-P (4-cell parallel)
+
+## 🐛 Troubleshooting
+
+**MongoDB not starting:**
+```bash
+brew services restart mongodb-community
+```
+
+**MQTT connection failed:**
+```bash
+brew services restart mosquitto
+```
+
+**View logs:**
+```bash
+tail -f logs/*.log
+```
+
+**Clear MongoDB data:**
+```bash
+mongosh factory_sim --eval "db.production_units.deleteMany({}); db.machine_events.deleteMany({});"
+```
+
+## 🚧 Roadmap
+
+- [ ] ERPNext integration (ERP → MongoDB via REST API)
+
+## 📄 License
+
+MIT License - see LICENSE file
+
+
+## 📧 Contact
+
+For questions or support, reach out to humza.akhtar@mongodb.com 

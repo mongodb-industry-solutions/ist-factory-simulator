@@ -1,0 +1,6 @@
+Flask>=2.3
+python-dotenv>=1.0
+paho-mqtt>=1.6
+pymongo>=4.6
+influxdb>=5.3
+psycopg2-binary>=2.9
