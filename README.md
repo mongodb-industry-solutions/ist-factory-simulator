@@ -2,11 +2,11 @@
 
 A complete Industry 4.0 factory simulator implementing ISA-95 architecture with Unified Namespace (UNS) for EV battery module production.
 
-## 🏭 Architecture Overview
+## Architecture Overview
 
 ![Architecture Diagram](Architecture.png)
 
-## 🚀 Features
+## Features
 
 ### ISA-95 Compliance
 - **Level 4**: ERP integration ready 
@@ -37,7 +37,7 @@ Simulates EV battery module assembly:
 10. **Pack EOL Test** - Final electrical validation
 
 
-## 📋 Prerequisites
+## Prerequisites
 
 - Python 3.9+
 - MongoDB 
@@ -45,7 +45,7 @@ Simulates EV battery module assembly:
 - Docker & Docker Compose (for Libre MES)
 - macOS or Linux
 
-## 🛠️ Installation
+## Installation
 
 ### 1. Clone Repository
 ```bash
@@ -160,7 +160,7 @@ db.production_units.find().pretty()
 ```
 
 
-## 📊 Data Model
+## Data Model
 
 ### MongoDB Collections
 
@@ -209,7 +209,7 @@ Products are configured in Libre MES (Postgres):
 - Product ID `1`: EV-PM-4C-S (4-cell series)
 - Product ID `2`: EV-PM-4C-P (4-cell parallel)
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 **MongoDB not starting:**
 ```bash
@@ -231,15 +231,15 @@ tail -f logs/*.log
 mongosh factory_sim --eval "db.production_units.deleteMany({}); db.machine_events.deleteMany({});"
 ```
 
-## 🚧 Roadmap
+## Roadmap
 
 - [ ] ERPNext integration (ERP → MongoDB via REST API)
 
-## 📄 License
+## License
 
 MIT License - see LICENSE file
 
 
-## 📧 Contact
+## Contact
 
 For questions or support, reach out to humza.akhtar@mongodb.com 
