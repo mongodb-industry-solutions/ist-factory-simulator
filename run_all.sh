@@ -34,11 +34,15 @@ if ! pgrep -x "mongod" > /dev/null; then
     echo -e "${YELLOW}MongoDB not running. Starting...${NC}"
     mkdir -p "$HOME/data/db"
     cd "$HOME"
-    mongod --dbpath data/db > "$SCRIPT_DIR/logs/mongodb.log" 2>&1 &
+    mongod --dbpath data/db --replSet rs0 > "$SCRIPT_DIR/logs/mongodb.log" 2>&1 &
     MONGODB_PID=$!
     cd "$SCRIPT_DIR"
     sleep 3
-    echo -e "${GREEN}✓ MongoDB started (PID: $MONGODB_PID)${NC}"
+    
+    # Initialize replica set if needed
+    mongosh --quiet --eval "try { rs.status() } catch(e) { rs.initiate() }" > /dev/null 2>&1
+    
+    echo -e "${GREEN}✓ MongoDB started as replica set (PID: $MONGODB_PID)${NC}"
 else
     echo -e "${GREEN}✓ MongoDB already running${NC}"
 fi
