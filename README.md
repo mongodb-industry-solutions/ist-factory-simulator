@@ -119,6 +119,7 @@ Access Libre at http://localhost:3000 (Grafana)
 
 ## Quick Start
 
+
 ### 1. Start All Services
 ```bash
 ./run_all.sh
@@ -126,27 +127,29 @@ Access Libre at http://localhost:3000 (Grafana)
 
 This starts:
 - MongoDB (if not running)
-- SCADA UI (http://localhost:5003)
+- SCADA containers (each order gets its own SCADA UI on a dynamic port, e.g. http://localhost:5100, 5101, ...)
 - MQTT → MongoDB consumer
 - MQTT → InfluxDB bridge
 - MES → MQTT bridge
 - Production units aggregator
 
-### 2. Create Production Order in Libre MES
+### 2. Create Production Order
 
-1. Go to http://localhost:3000
-2. Login (default credentials in Libre docs)
-3. Create a new order:
-   - Product: `1` (EV-PM-4C-S)
-   - Quantity: 3
-   - Set status to **Running**
+You can create and manage orders using the Test External App:
+- Go to http://localhost:8000
+- Fill in Product ID (`1` for EV-PM-4C-S, `2` for EV-PM-4C-P) and Quantity
+- Click **Start Production**
+
+Or, you can still create orders in Libre MES (http://localhost:3000) as before.
 
 ### 3. Run Production
 
-1. Open SCADA: http://localhost:5003
+1. Open the SCADA UI for your order (see the port in the Test App, e.g. http://localhost:5100)
 2. Click **Start** button
 3. Watch batches complete automatically in MES
-4. Order auto-completes when target quantity reached. Its important you click STOP in SCADA when MES completes the order
+4. Order auto-completes when target quantity is reached. You can also stop the order manually from the Test App.
+
+**Note:** Each SCADA instance runs on a dynamic port (5100+), not always 5003.
 
 ### 4. View Results
 
@@ -158,6 +161,7 @@ This starts:
 mongosh factory_sim
 db.production_units.find().pretty()
 ```
+
 
 
 ## Data Model
@@ -191,10 +195,22 @@ db.production_units.find().pretty()
   "event_id": "uuid",
   "station": "Pack EOL Test",
   "batch_id": 1,
+  // "order_id": "ORD-...",   // (Note: order_id is not included by default. Add in SCADA/MQTT bridge if needed for traceability)
   "metrics": { "pack_voltage_v": 14.8, "pass": true },
   "ts": "2026-01-23T10:30:00Z"
 }
 ```
+## API Endpoints
+
+The Container Manager exposes the following REST API endpoints (default: http://localhost:5050):
+
+- `POST /api/orders/create` — Create a new order and launch a SCADA container
+- `POST /api/orders/stop` — Stop an order and remove its container
+- `GET /api/orders` — List all active orders
+- `GET /api/orders/{order_id}` — Get details for a specific order
+- `GET /api/status` — Get system status (active containers, available ports, etc.)
+
+See the Test External App (http://localhost:8000) for a simple UI to interact with these endpoints.
 
 ## Configuration
 
@@ -233,7 +249,7 @@ mongosh factory_sim --eval "db.production_units.deleteMany({}); db.machine_event
 
 ## Roadmap
 
-- [ ] ERPNext integration (ERP → MongoDB via REST API)
+
 
 ## License
 
