@@ -270,6 +270,7 @@ def on_message(mqttc, userdata, msg):
     if station == "Pack EOL Test":
         passed = bool(metrics.get("pass", False))
         print(f"[influx-bridge] EOL event: pass={passed}, current_order={_current_order}", flush=True)
+        print(f"[influx-bridge] DEBUG: passed={passed}, type={type(passed)}, _current_order is not None={_current_order is not None}", flush=True)
         if passed and _current_order:
             _good_qty += 1
             print(f"[influx-bridge] Good unit #{_good_qty}", flush=True)
@@ -282,7 +283,7 @@ def on_message(mqttc, userdata, msg):
                 print(f"[influx-bridge]   Marking order as complete...")
                 write_order_completion(_current_order, _good_qty)
                 _order_completed = True
-                print(f"[influx-bridge] ✓ Order {_current_order['order_id']} completed. Stop SCADA to prevent overproduction.")
+                print(f"[influx-bridge] ✓ Order {_current_order['order_id']} completed.")
         else:
             # Record a failure reason on equipment
             write_availability(status="held", equipment="eol_tester", category="Unplanned", reason="EOL_FAIL", parent_reason="", comment="EOL test fail")

@@ -73,10 +73,10 @@ mkdir -p logs
 
 echo -e "\n${BLUE}Starting all services...${NC}\n"
 
-# Start SCADA
-echo -e "${GREEN}[1/5]${NC} Starting SCADA (http://localhost:5003)..."
-python app.py > logs/scada.log 2>&1 &
-SCADA_PID=$!
+# Start Container Manager API
+echo -e "${GREEN}[1/5]${NC} Starting Container Manager API (http://localhost:5050)..."
+python container_manager.py > logs/container_manager.log 2>&1 &
+CONTAINER_MGR_PID=$!
 sleep 2
 
 # Start MQTT to MongoDB consumer
@@ -106,12 +106,13 @@ sleep 2
 
 echo -e "\n${GREEN}✓ All services started!${NC}\n"
 echo -e "${BLUE}=== Service URLs ===${NC}"
-echo -e "  SCADA UI:        ${YELLOW}http://localhost:5003${NC}"
-echo -e "  Libre MES:       ${YELLOW}http://localhost:3000${NC} (Grafana)"
-echo -e "  MongoDB:         ${YELLOW}mongodb://localhost:27017/factory_sim${NC}"
+echo -e "  Container Manager: ${YELLOW}http://localhost:5050${NC}"
+echo -e "  Test External App: ${YELLOW}http://localhost:8000${NC} (optional, start separately)"
+echo -e "  Libre MES:         ${YELLOW}http://localhost:3000${NC} (Grafana)"
+echo -e "  MongoDB:           ${YELLOW}mongodb://localhost:27017/factory_sim${NC}"
 echo -e ""
 echo -e "${BLUE}=== Process IDs ===${NC}"
-echo -e "  SCADA:           $SCADA_PID"
+echo -e "  Container Mgr:   $CONTAINER_MGR_PID"
 echo -e "  MQTT→Mongo:      $MQTT_MONGO_PID"
 echo -e "  MQTT→Influx:     $MQTT_INFLUX_PID"
 echo -e "  MES→MQTT:        $LIBRE_MQTT_PID"
@@ -122,11 +123,14 @@ echo -e "  Logs are in:     ${YELLOW}./logs/${NC}"
 echo -e "  Tail logs:       ${YELLOW}tail -f logs/*.log${NC}"
 echo -e ""
 echo -e "${BLUE}=== Quick Start ===${NC}"
-echo -e "  1. Create order in Libre and set to 'Running'"
-echo -e "  2. Open SCADA: http://localhost:5003"
-echo -e "  3. Click 'Start' button"
-echo -e "  4. Watch order complete automatically in Libre"
-echo -e "  5. Check MongoDB production_units collection for UNS data"
+echo -e "  1. Create order via API: ${YELLOW}curl -X POST http://localhost:5050/api/orders/create -H 'Content-Type: application/json' -d '{\"product_id\":\"EV-PM-4C-S\",\"quantity\":5}'${NC}"
+echo -e "  2. Order creates dedicated SCADA container (auto-starts)"
+echo -e "  3. Access SCADA at returned URL (e.g., http://localhost:5100)"
+echo -e "  4. Watch MES Grafana for order progress: http://localhost:3000"
+echo -e "  5. Stop order via API: ${YELLOW}curl -X POST http://localhost:5050/api/orders/stop -H 'Content-Type: application/json' -d '{\"order_id\":\"ORD-...\"}'${NC}"
+echo -e ""
+echo -e "${BLUE}=== Optional Test App ===${NC}"
+echo -e "  Start test UI:   ${YELLOW}python test_external_app.py${NC} (port 8000)"
 echo -e ""
 echo -e "${YELLOW}Press Ctrl+C to stop all services${NC}\n"
 

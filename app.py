@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import os
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -23,12 +24,20 @@ from simulator import (
     simulate_pack_eol,
 )
 
+# Load environment
+load_dotenv()
+
+# Get ORDER_ID from environment (for container mode)
+ORDER_ID = os.getenv("ORDER_ID", "")
+TARGET_QUANTITY = int(os.getenv("QUANTITY", "0"))  # 0 means infinite (manual mode)
+
 # --- Types
 Status = Literal["stopped", "running"]
 
 class StationResult(TypedDict):
     station: str
     batch_id: int
+    order_id: str  # Added for multi-order support
     metrics: Dict[str, float | int | str | bool]
     ok: bool
     ts_iso: str
@@ -44,16 +53,16 @@ class FactoryState:
         "stacks_ready": 0,
     })
     cycle_times_ms: Dict[str, int] = field(default_factory=lambda: {
-        "Cell Screening": 1000,
-        "Tab Processing": 1000,
-        "Z-Fold Stacking": 1000,
-        "Module Pre-Assembly": 1000,
-        "Laser Tab Welding": 1000,
-        "Ultrasonic Busbar Welding": 1000,
-        "TIM Dispensing & Cooling Plate Assembly": 1000,
-        "Pouch / Pack Sealing": 1000,
-        "Helium Leak Test": 1000,
-        "Pack EOL Test": 1000,
+        "Cell Screening": 200,
+        "Tab Processing": 200,
+        "Z-Fold Stacking": 200,
+        "Module Pre-Assembly": 200,
+        "Laser Tab Welding": 200,
+        "Ultrasonic Busbar Welding": 200,
+        "TIM Dispensing & Cooling Plate Assembly": 200,
+        "Pouch / Pack Sealing": 200,
+        "Helium Leak Test": 200,
+        "Pack EOL Test": 200,
     })
     current_stack_inflight: bool = False
     current_stage_label: str = ""
@@ -105,6 +114,7 @@ def station_cell_screening(batch_id: int) -> StationResult:
     res: StationResult = {
         "station": "Cell Screening",
         "batch_id": 0,
+        "order_id": ORDER_ID,
         "metrics": metrics,
         "ok": True,
         "ts_iso": datetime.utcnow().isoformat(),
@@ -133,6 +143,7 @@ def station_tab_processing(batch_id: int) -> StationResult:
     res: StationResult = {
         "station": "Tab Processing",
         "batch_id": 0,
+        "order_id": ORDER_ID,
         "metrics": metrics,
         "ok": ok,
         "ts_iso": datetime.utcnow().isoformat(),
@@ -165,6 +176,7 @@ def station_zfold(batch_id: int) -> StationResult | None:
     return {
         "station": "Z-Fold Stacking",
         "batch_id": batch_id,
+        "order_id": ORDER_ID,
         "metrics": metrics,
         "ok": True,
         "ts_iso": datetime.utcnow().isoformat(),
@@ -190,6 +202,7 @@ def station_stage(name: str, metrics: Dict[str, float | int | str | bool], batch
     return {
         "station": name,
         "batch_id": batch_id,
+        "order_id": ORDER_ID,
         "metrics": enriched,
         "ok": True,
         "ts_iso": datetime.utcnow().isoformat(),
@@ -288,6 +301,23 @@ def run_line_loop():
                 STATE.current_stage_idx = 0
                 # Clear current stack lineage after batch completion
                 STATE.current_stack_cell_ids.clear()
+                
+                # Auto-stop if target quantity reached (container mode)
+                if TARGET_QUANTITY > 0 and STATE.batch_id >= TARGET_QUANTITY:
+                    print(f"✓ Target quantity ({TARGET_QUANTITY}) reached. Auto-stopping production.")
+                    sleep(2.0)  # Let MQTT finish
+                    STATE.status = "stopped"
+                    
+                    # Publish stop event
+                    publish_state({
+                        "event_type": "line_state",
+                        "status": "stopped",
+                        "order_id": ORDER_ID,
+                        "reason": "target_quantity_reached",
+                        "ts_iso": datetime.utcnow().isoformat()
+                    })
+                    
+                    print(f"Production stopped. {STATE.batch_id} batches completed.")
 
 # --- Flask app
 app = Flask(__name__)
@@ -426,4 +456,25 @@ if __name__ == "__main__":
     # Start the background loop thread once
     LOOP_THREAD = threading.Thread(target=run_line_loop, daemon=True)
     LOOP_THREAD.start()
-    app.run(host="127.0.0.1", port=5003)
+    
+    # Get port from environment (for container mode) or use default
+    port = int(os.getenv("PORT", "5003"))
+    host = os.getenv("HOST", "0.0.0.0")  # Listen on all interfaces in container
+    
+    print(f"Starting SCADA on {host}:{port}")
+    if ORDER_ID:
+        print(f"Running in container mode with ORDER_ID: {ORDER_ID}")
+        # Auto-start production when running in container mode
+        with LOCK:
+            STATE.status = "running"
+            STATE.batch_id = 1
+        # Publish auto-start event
+        publish_state({
+            "event_type": "line_state",
+            "status": "running",
+            "order_id": ORDER_ID,
+            "ts_iso": datetime.utcnow().isoformat()
+        })
+        print(f"Auto-started production for order {ORDER_ID}")
+    
+    app.run(host=host, port=port)

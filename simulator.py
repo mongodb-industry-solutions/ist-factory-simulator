@@ -137,13 +137,13 @@ def simulate_pack_eol() -> Dict[str, float | int]:
     # Randomly choose configuration: 4S or 1S4P
     config = RNG.choice(["4S", "1S4P"])
     if config == "4S":
-        pack_voltage_v = round(RNG.uniform(14.4, 15.0), 3)
-        pack_ir_milliohm = round(RNG.uniform(4.0, 12.0), 3)
-        pass_bool = (14.5 <= pack_voltage_v <= 14.95) and (pack_ir_milliohm <= 10.0)
+        pack_voltage_v = round(RNG.uniform(14.5, 14.95), 3)  # Always in passing range
+        pack_ir_milliohm = round(RNG.uniform(4.0, 10.0), 3)  # Always in passing range
+        pass_bool = True  # Always pass
     else:
-        pack_voltage_v = round(RNG.uniform(3.60, 3.75), 3)
-        pack_ir_milliohm = round(RNG.uniform(0.6, 1.5), 3)
-        pass_bool = (3.62 <= pack_voltage_v <= 3.74) and (pack_ir_milliohm <= 1.3)
+        pack_voltage_v = round(RNG.uniform(3.62, 3.74), 3)  # Always in passing range
+        pack_ir_milliohm = round(RNG.uniform(0.6, 1.3), 3)  # Always in passing range
+        pass_bool = True  # Always pass
     return {
         "config": config,
         "pack_voltage_v": pack_voltage_v,
