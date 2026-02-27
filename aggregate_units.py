@@ -167,10 +167,24 @@ def aggregate_batch_events(batch_id: int) -> Dict[str, Any]:
 
 
 def get_current_order_context() -> Dict[str, Any]:
-    """Get the current running order from orders_current collection"""
+    """Get the current running order from orders_current collection, including ERP data"""
     order_doc = orders_coll.find_one({"order.state": {"$in": ["running", "Running"]}})
     if order_doc:
-        return order_doc.get("order", {})
+        order = order_doc.get("order", {})
+        # Merge ERP data into order object (stored at top level to avoid MES overwrite)
+        if order_doc.get("erp_sales_order"):
+            order["sales_order"] = order_doc.get("erp_sales_order")
+        if order_doc.get("erp_customer"):
+            order["customer"] = order_doc.get("erp_customer")
+        if order_doc.get("erp_delivery_date"):
+            order["delivery_date"] = order_doc.get("erp_delivery_date")
+        if order_doc.get("erp_customer_po"):
+            order["customer_po"] = order_doc.get("erp_customer_po")
+        if order_doc.get("erp_order_value"):
+            order["order_value"] = order_doc.get("erp_order_value")
+        if order_doc.get("erp_currency"):
+            order["currency"] = order_doc.get("erp_currency")
+        return order
     return {}
 
 

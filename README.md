@@ -173,7 +173,19 @@ db.production_units.find().pretty()
 {
   "_id": "ObjectId",
   "batch_id": 1,
-  "order": { "id": "000010", "product_id": "1", "quantity": 3 },
+  "order": {
+    "id": "000010",
+    "product_id": "1",
+    "product_desc": "EV-PM-4C-S",
+    "quantity": 10,
+    "state": "complete",
+    "sales_order": "SAL-ORD-2026-00001",
+    "customer": "H Motors",
+    "delivery_date": "2026-03-15",
+    "customer_po": "H-PO-12345",
+    "order_value": 5500.00,
+    "currency": "CAD"
+  },
   "cells": [
     { "cell_id": 1, "ocv_v": 3.75, "ir_milliohm": 2.1, "grade": "A" },
     ...
@@ -195,21 +207,35 @@ db.production_units.find().pretty()
   "event_id": "uuid",
   "station": "Pack EOL Test",
   "batch_id": 1,
-  // "order_id": "ORD-...",   // (Note: order_id is not included by default. Add in SCADA/MQTT bridge if needed for traceability)
+  "order_id": "ORD-20260227123456",
   "metrics": { "pack_voltage_v": 14.8, "pass": true },
   "ts": "2026-01-23T10:30:00Z"
 }
+```
 ```
 ## API Endpoints
 
 The Container Manager exposes the following REST API endpoints (default: http://localhost:5050):
 
 ### Order Management
-- `POST /api/orders/create` — Create a new order and launch a SCADA container
+- `POST /api/orders/create` — Create a new order (includes ERP Sales Order creation)
 - `POST /api/orders/stop` — Stop an order and remove its container
 - `GET /api/orders` — List all active orders
 - `GET /api/orders/{order_id}` — Get details for a specific order
 - `GET /api/status` — Get system status (active containers, available ports, etc.)
+
+### ERP Integration (ERPNext)
+When creating an order, the system automatically:
+1. Creates a Sales Order in ERPNext with customer info
+2. Links the MES order ID to the ERP Sales Order via `po_no` field
+3. Stores ERP data (customer, sales_order, delivery_date) in `production_units`
+
+Configure ERPNext credentials in `.env`:
+```bash
+ERPNEXT_URL=http://localhost:8080
+ERPNEXT_API_KEY=your_api_key
+ERPNEXT_API_SECRET=your_api_secret
+```
 
 ### Predictive Maintenance (Laser Welding)
 - `POST /api/machines/laser-welding/thresholds` — Set temperature/vibration thresholds for an order

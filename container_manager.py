@@ -15,6 +15,7 @@ from pymongo import MongoClient
 from dotenv import load_dotenv
 import paho.mqtt.client as mqtt
 import json
+from erp_integration import create_sales_order as create_erp_sales_order, get_customers, submit_sales_order
 
 load_dotenv()
 
@@ -183,7 +184,10 @@ def create_order():
     Body:
     {
         "product_id": "EV-PM-4C-S",
-        "quantity": 10
+        "quantity": 10,
+        "customer": "Tesla Motors",
+        "customer_po": "PO-12345",
+        "delivery_date": "2026-03-15"
     }
     
     Returns:
@@ -199,6 +203,11 @@ def create_order():
         product_id = data.get("product_id", "1")
         quantity = data.get("quantity", 10)
         
+        # ERP fields from external app
+        customer = data.get("customer", "H Motors")
+        customer_po = data.get("customer_po", "")
+        delivery_date = data.get("delivery_date", "")
+        
         # Convert product description to product_id if needed
         if product_id == "EV-PM-4C-S":
             product_id = "1"
@@ -210,6 +219,22 @@ def create_order():
         
         # Create order in MES (Libre Postgres)
         mes_order_id = create_mes_order(order_id, product_id, quantity)
+        
+        # Create Sales Order in ERPNext
+        erp_result = create_erp_sales_order(
+            mes_order_id=mes_order_id,
+            product_id=product_id,
+            quantity=quantity,
+            customer=customer,
+            customer_po=customer_po,
+            delivery_date=delivery_date
+        )
+        print(f"ERP Sales Order created: {erp_result}", file=sys.stderr, flush=True)
+        
+        # Submit the Sales Order in ERPNext (change from Draft to Submitted)
+        if erp_result.get("sales_order") and not erp_result.get("mock"):
+            submit_result = submit_sales_order(erp_result["sales_order"])
+            print(f"ERP Sales Order submitted: {submit_result}", file=sys.stderr, flush=True)
         
         # Get available port
         port = get_available_port()
@@ -249,7 +274,7 @@ def create_order():
             remove=True  # Auto-remove when stopped
         )
         
-        # Store container info
+        # Store container info with ERP data
         containers_coll.insert_one({
             "container_id": container.id,
             "container_name": container.name,
@@ -259,10 +284,18 @@ def create_order():
             "quantity": quantity,
             "port": port,
             "status": "running",
-            "created_at": datetime.utcnow()
+            "created_at": datetime.utcnow(),
+            # ERP data (integrated, not separate)
+            "sales_order": erp_result.get("sales_order"),
+            "customer": erp_result.get("customer"),
+            "delivery_date": erp_result.get("delivery_date"),
+            "customer_po": erp_result.get("customer_po"),
+            "order_value": erp_result.get("order_value"),
+            "currency": erp_result.get("currency")
         })
         
-        # Write order to MongoDB orders_current collection
+        # Write order to MongoDB orders_current collection (with ERP data)
+        # Store ERP data at top level so MES bridge doesn't overwrite it
         db.orders_current.update_one(
             {"order.id": mes_order_id},
             {"$set": {
@@ -271,8 +304,15 @@ def create_order():
                     "product_id": product_id,
                     "quantity": quantity,
                     "state": "running",
-                    "order_id": order_id  # Link to container order
+                    "order_id": order_id
                 },
+                # ERP data at top level (won't be overwritten by MES bridge)
+                "erp_sales_order": erp_result.get("sales_order"),
+                "erp_customer": erp_result.get("customer"),
+                "erp_delivery_date": erp_result.get("delivery_date"),
+                "erp_customer_po": erp_result.get("customer_po"),
+                "erp_order_value": erp_result.get("order_value"),
+                "erp_currency": erp_result.get("currency"),
                 "updated_at": datetime.utcnow()
             }},
             upsert=True
@@ -282,6 +322,8 @@ def create_order():
         return jsonify({
             "order_id": order_id,
             "mes_order_id": mes_order_id,
+            "sales_order": erp_result.get("sales_order"),
+            "customer": erp_result.get("customer"),
             "scada_url": f"http://localhost:{port}",
             "container_id": container.id[:12],
             "port": port,
