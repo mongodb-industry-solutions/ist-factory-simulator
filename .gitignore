@@ -41,6 +41,7 @@ data/*.sqlite
 *.bak
 *.backup
 
-# Test files
+# Test files (except test_external_app.py which is part of the project)
 test_*.py
+!test_external_app.py
 scratch/

@@ -212,42 +212,275 @@ db.production_units.find().pretty()
   "ts": "2026-01-23T10:30:00Z"
 }
 ```
-```
-## API Endpoints
 
-The Container Manager exposes the following REST API endpoints (default: http://localhost:5050):
+## ERPNext Setup
 
-### Order Management
-- `POST /api/orders/create` — Create a new order (includes ERP Sales Order creation)
-- `POST /api/orders/stop` — Stop an order and remove its container
-- `GET /api/orders` — List all active orders
-- `GET /api/orders/{order_id}` — Get details for a specific order
-- `GET /api/status` — Get system status (active containers, available ports, etc.)
+### Prerequisites
+- ERPNext v14+ running (Docker or native install)
+- API access enabled for your user
 
-### ERP Integration (ERPNext)
-When creating an order, the system automatically:
-1. Creates a Sales Order in ERPNext with customer info
-2. Links the MES order ID to the ERP Sales Order via `po_no` field
-3. Stores ERP data (customer, sales_order, delivery_date) in `production_units`
+### 1. Generate API Keys in ERPNext
+1. Go to **Settings → User**
+2. Select your user
+3. Scroll to **API Access** section
+4. Click **Generate Keys**
+5. Copy the **API Key** and **API Secret**
 
-Configure ERPNext credentials in `.env`:
+### 2. Configure Factory Simulator
+Add credentials to `.env`:
 ```bash
 ERPNEXT_URL=http://localhost:8080
-ERPNEXT_API_KEY=your_api_key
-ERPNEXT_API_SECRET=your_api_secret
+ERPNEXT_API_KEY=your_api_key_here
+ERPNEXT_API_SECRET=your_api_secret_here
 ```
 
+### 3. Required ERPNext Setup
+Ensure the following exist in ERPNext:
+
+**Company:**
+- Name: `EV Battery Maker`
+
+**Items:**
+- `EV-PM-4C-S` - EV Battery Module 4-Cell Series
+- `EV-PM-4C-P` - EV Battery Module 4-Cell Parallel
+
+**Warehouse:**
+- `Stores - EV`
+
+**Price List:**
+- `Standard Selling`
+
+**Customer (at least one):**
+- `H Motors` (or any customer name)
+
+### 4. Test ERPNext Connection
+```bash
+curl -X GET "http://localhost:8080/api/resource/Customer?limit_page_length=1" \
+  -H "Authorization: token YOUR_API_KEY:YOUR_API_SECRET"
+```
+
+## API Reference
+
+Base URL: `http://localhost:5050`
+
+### Order Management
+
+#### Create Order
+Creates a new production order, launches SCADA container, and creates ERPNext Sales Order.
+
+```http
+POST /api/orders/create
+Content-Type: application/json
+
+{
+  "product_id": "1",
+  "quantity": 10,
+  "customer": "H Motors",
+  "customer_po": "PO-12345",
+  "delivery_date": "2026-03-15"
+}
+```
+
+**Response:**
+```json
+{
+  "order_id": "ORD-20260227123456",
+  "mes_order_id": "123456",
+  "sales_order": "SAL-ORD-2026-00002",
+  "customer": "H Motors",
+  "scada_url": "http://localhost:5100",
+  "container_id": "abc123def456",
+  "port": 5100,
+  "status": "running"
+}
+```
+
+#### Stop Order
+Stops production and removes the SCADA container.
+
+```http
+POST /api/orders/stop
+Content-Type: application/json
+
+{
+  "order_id": "ORD-20260227123456"
+}
+```
+
+**Response:**
+```json
+{
+  "order_id": "ORD-20260227123456",
+  "status": "stopped"
+}
+```
+
+#### List Active Orders
+```http
+GET /api/orders
+```
+
+**Response:**
+```json
+{
+  "active_orders": [
+    {
+      "order_id": "ORD-20260227123456",
+      "mes_order_id": "123456",
+      "product_id": "1",
+      "quantity": 10,
+      "port": 5100,
+      "container_id": "abc123def456",
+      "status": "running",
+      "sales_order": "SAL-ORD-2026-00002",
+      "customer": "H Motors"
+    }
+  ]
+}
+```
+
+#### Get Order Details
+```http
+GET /api/orders/{order_id}
+```
+
+#### Get System Status
+```http
+GET /api/status
+```
+
+**Response:**
+```json
+{
+  "active_containers": 2,
+  "available_ports": 98,
+  "port_range": "5100-5200"
+}
+```
+
+---
+
 ### Predictive Maintenance (Laser Welding)
-- `POST /api/machines/laser-welding/thresholds` — Set temperature/vibration thresholds for an order
-- `GET /api/machines/laser-welding/thresholds?order_id=...` — Get current thresholds
-- `POST /api/machines/laser-welding/metrics` — Send current sensor values (triggers alerts if threshold exceeded)
-- `GET /api/machines/events?order_id=...&station=...` — Get machine events
-- `GET /api/alerts?order_id=...` — Get alerts for an order
+
+#### Set Thresholds
+Set temperature and vibration alert thresholds for an order.
+
+```http
+POST /api/machines/laser-welding/thresholds
+Content-Type: application/json
+
+{
+  "order_id": "ORD-20260227123456",
+  "temperature_threshold": 80,
+  "vibration_threshold": 50
+}
+```
+
+**Response:**
+```json
+{
+  "status": "ok",
+  "order_id": "ORD-20260227123456",
+  "temperature_threshold": 80,
+  "vibration_threshold": 50
+}
+```
+
+#### Get Thresholds
+```http
+GET /api/machines/laser-welding/thresholds?order_id=ORD-20260227123456
+```
+
+#### Send Metrics (Simulate Sensor Values)
+Sends current sensor values. Generates alert if value exceeds threshold.
+
+```http
+POST /api/machines/laser-welding/metrics
+Content-Type: application/json
+
+{
+  "order_id": "ORD-20260227123456",
+  "temperature": 95,
+  "vibration": 45
+}
+```
+
+**Response:**
+```json
+{
+  "status": "ok",
+  "alerts_generated": ["temperature"],
+  "temperature": {"value": 95, "threshold": 80, "exceeded": true},
+  "vibration": {"value": 45, "threshold": 50, "exceeded": false}
+}
+```
+
+---
+
+### Machine Events & Alerts
+
+#### Get Machine Events
+```http
+GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Welding&limit=50
+```
+
+**Response:**
+```json
+{
+  "count": 10,
+  "events": [
+    {
+      "event_id": "uuid",
+      "station": "Laser Tab Welding",
+      "batch_id": 1,
+      "order_id": "ORD-20260227123456",
+      "metrics": {"laser_power_w": 800, "weld_ok": true},
+      "ts": "2026-02-27T12:00:00Z"
+    }
+  ]
+}
+```
+
+#### Get Alerts
+```http
+GET /api/alerts?order_id=ORD-20260227123456
+```
+
+**Response:**
+```json
+{
+  "count": 2,
+  "alerts": [
+    {
+      "alert_id": "uuid",
+      "order_id": "ORD-20260227123456",
+      "metric": "temperature",
+      "value": 95,
+      "threshold": 80,
+      "severity": "warning",
+      "timestamp": "2026-02-27T12:05:00Z"
+    }
+  ]
+}
+```
+
+---
 
 ### Multi-User Support
 All APIs are scoped by `order_id`, allowing multiple external apps to run simultaneously without interference. Each user creates their own order and all subsequent API calls include their `order_id`.
 
-See the Test External App (http://localhost:8000) for a simple UI to interact with these endpoints.
+### Test External App
+A web-based UI is available at http://localhost:8000 to test all API endpoints:
+- Start/Stop simulators with customer info
+- Set predictive maintenance thresholds
+- Simulate sensor values with sliders
+- View alerts and machine events
+
+Run on different ports for multi-user testing:
+```bash
+python test_external_app.py 8000  # User 1
+python test_external_app.py 8001  # User 2
+```
 
 ## Configuration
 
