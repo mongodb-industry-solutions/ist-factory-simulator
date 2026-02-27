@@ -303,7 +303,8 @@ def run_line_loop():
                 STATE.current_stack_cell_ids.clear()
                 
                 # Auto-stop if target quantity reached (container mode)
-                if TARGET_QUANTITY > 0 and STATE.batch_id >= TARGET_QUANTITY:
+                # Note: batch_id was just incremented, so we check > not >=
+                if TARGET_QUANTITY > 0 and STATE.batch_id > TARGET_QUANTITY:
                     print(f"✓ Target quantity ({TARGET_QUANTITY}) reached. Auto-stopping production.")
                     sleep(2.0)  # Let MQTT finish
                     STATE.status = "stopped"

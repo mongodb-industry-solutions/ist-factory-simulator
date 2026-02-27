@@ -204,11 +204,22 @@ db.production_units.find().pretty()
 
 The Container Manager exposes the following REST API endpoints (default: http://localhost:5050):
 
+### Order Management
 - `POST /api/orders/create` — Create a new order and launch a SCADA container
 - `POST /api/orders/stop` — Stop an order and remove its container
 - `GET /api/orders` — List all active orders
 - `GET /api/orders/{order_id}` — Get details for a specific order
 - `GET /api/status` — Get system status (active containers, available ports, etc.)
+
+### Predictive Maintenance (Laser Welding)
+- `POST /api/machines/laser-welding/thresholds` — Set temperature/vibration thresholds for an order
+- `GET /api/machines/laser-welding/thresholds?order_id=...` — Get current thresholds
+- `POST /api/machines/laser-welding/metrics` — Send current sensor values (triggers alerts if threshold exceeded)
+- `GET /api/machines/events?order_id=...&station=...` — Get machine events
+- `GET /api/alerts?order_id=...` — Get alerts for an order
+
+### Multi-User Support
+All APIs are scoped by `order_id`, allowing multiple external apps to run simultaneously without interference. Each user creates their own order and all subsequent API calls include their `order_id`.
 
 See the Test External App (http://localhost:8000) for a simple UI to interact with these endpoints.
 

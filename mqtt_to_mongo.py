@@ -70,14 +70,26 @@ def on_message(mqttc, userdata, msg):
         ts = datetime.now(timezone.utc)
     # Use batch_id from payload; prep stations may be 0 by design
     batch_id = payload.get("batch_id", 0)
+
+    # Retrieve order_id from payload or fallback to orders_current collection
+    order_id = payload.get("order_id")
+    if not order_id:
+        batch_id = payload.get("batch_id")
+        if batch_id:
+            order_doc = orders_coll.find_one({"order.batch_id": batch_id})
+            if order_doc:
+                order_id = order_doc["order"]["id"]
+
     doc = {
         "event_id": payload.get("event_id"),
         "station": station,
         "batch_id": batch_id,
+        "order_id": order_id,  # Ensure order_id is included
         "ts": ts,
         "ok": bool(payload.get("ok", True)),
         "metrics": payload.get("metrics", {}),
     }
+
     try:
         coll.insert_one(doc)
     except Exception as e:

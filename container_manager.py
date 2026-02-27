@@ -38,6 +38,9 @@ docker_client = docker.from_env()
 # Collections
 containers_coll = db["active_containers"]
 ports_coll = db["port_registry"]
+machine_thresholds_coll = db["machine_thresholds"]
+machine_alerts_coll = db["machine_alerts"]
+machine_events_coll = db["machine_events"]
 
 # Configuration
 START_PORT = 5100
@@ -408,6 +411,267 @@ def system_status():
         return jsonify({"error": str(e)}), 500
 
 
+# ============== PREDICTIVE MAINTENANCE APIs ==============
+
+@app.post("/api/machines/laser-welding/thresholds")
+def set_laser_welding_thresholds():
+    """
+    Set temperature and vibration thresholds for laser welding machine
+    
+    Body:
+    {
+        "order_id": "ORD-20260205123456",
+        "temperature_threshold": 100,
+        "vibration_threshold": 50
+    }
+    """
+    try:
+        data = request.json
+        order_id = data.get("order_id")
+        temp_threshold = data.get("temperature_threshold", 100)
+        vibration_threshold = data.get("vibration_threshold", 50)
+        
+        if not order_id:
+            return jsonify({"error": "order_id required"}), 400
+        
+        # Upsert thresholds for this order
+        machine_thresholds_coll.update_one(
+            {"order_id": order_id, "machine": "Laser Tab Welding"},
+            {"$set": {
+                "order_id": order_id,
+                "machine": "Laser Tab Welding",
+                "temperature_threshold": temp_threshold,
+                "vibration_threshold": vibration_threshold,
+                "temperature_alert_active": False,
+                "vibration_alert_active": False,
+                "updated_at": datetime.utcnow()
+            }},
+            upsert=True
+        )
+        
+        return jsonify({
+            "order_id": order_id,
+            "machine": "Laser Tab Welding",
+            "temperature_threshold": temp_threshold,
+            "vibration_threshold": vibration_threshold,
+            "status": "thresholds_set"
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/machines/laser-welding/metrics")
+def send_laser_welding_metrics():
+    """
+    Send current temperature and vibration values (from slider)
+    Generates alert if value exceeds threshold and no active alert
+    Resets alert state if value goes below threshold
+    
+    Body:
+    {
+        "order_id": "ORD-20260205123456",
+        "temperature": 120,
+        "vibration": 45
+    }
+    """
+    try:
+        data = request.json
+        order_id = data.get("order_id")
+        temperature = data.get("temperature", 0)
+        vibration = data.get("vibration", 0)
+        
+        if not order_id:
+            return jsonify({"error": "order_id required"}), 400
+        
+        # Get thresholds for this order
+        thresholds = machine_thresholds_coll.find_one({
+            "order_id": order_id,
+            "machine": "Laser Tab Welding"
+        })
+        
+        if not thresholds:
+            return jsonify({"error": "No thresholds set for this order. Call /api/machines/laser-welding/thresholds first"}), 400
+        
+        temp_threshold = thresholds.get("temperature_threshold", 100)
+        vibration_threshold = thresholds.get("vibration_threshold", 50)
+        temp_alert_active = thresholds.get("temperature_alert_active", False)
+        vibration_alert_active = thresholds.get("vibration_alert_active", False)
+        
+        alerts_generated = []
+        now = datetime.utcnow()
+        
+        # Check temperature
+        if temperature > temp_threshold:
+            if not temp_alert_active:
+                # Generate temperature alert
+                machine_alerts_coll.insert_one({
+                    "order_id": order_id,
+                    "machine": "Laser Tab Welding",
+                    "metric": "temperature",
+                    "value": temperature,
+                    "threshold": temp_threshold,
+                    "status": "anomaly",
+                    "severity": "warning" if temperature < temp_threshold * 1.5 else "critical",
+                    "timestamp": now
+                })
+                # Mark alert as active
+                machine_thresholds_coll.update_one(
+                    {"order_id": order_id, "machine": "Laser Tab Welding"},
+                    {"$set": {"temperature_alert_active": True}}
+                )
+                alerts_generated.append("temperature")
+        else:
+            # Value below threshold, reset alert state
+            if temp_alert_active:
+                machine_thresholds_coll.update_one(
+                    {"order_id": order_id, "machine": "Laser Tab Welding"},
+                    {"$set": {"temperature_alert_active": False}}
+                )
+        
+        # Check vibration
+        if vibration > vibration_threshold:
+            if not vibration_alert_active:
+                # Generate vibration alert
+                machine_alerts_coll.insert_one({
+                    "order_id": order_id,
+                    "machine": "Laser Tab Welding",
+                    "metric": "vibration",
+                    "value": vibration,
+                    "threshold": vibration_threshold,
+                    "status": "anomaly",
+                    "severity": "warning" if vibration < vibration_threshold * 1.5 else "critical",
+                    "timestamp": now
+                })
+                # Mark alert as active
+                machine_thresholds_coll.update_one(
+                    {"order_id": order_id, "machine": "Laser Tab Welding"},
+                    {"$set": {"vibration_alert_active": True}}
+                )
+                alerts_generated.append("vibration")
+        else:
+            # Value below threshold, reset alert state
+            if vibration_alert_active:
+                machine_thresholds_coll.update_one(
+                    {"order_id": order_id, "machine": "Laser Tab Welding"},
+                    {"$set": {"vibration_alert_active": False}}
+                )
+        
+        return jsonify({
+            "order_id": order_id,
+            "temperature": temperature,
+            "vibration": vibration,
+            "alerts_generated": alerts_generated,
+            "temperature_alert_active": temperature > temp_threshold,
+            "vibration_alert_active": vibration > vibration_threshold
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/machines/events")
+def get_machine_events():
+    """
+    Get machine events for an order
+    
+    Query params:
+    - order_id: Filter by order ID
+    - station: Filter by station name (optional)
+    - limit: Max number of events (default 50)
+    """
+    try:
+        order_id = request.args.get("order_id")
+        station = request.args.get("station")
+        limit = int(request.args.get("limit", 50))
+        
+        query = {}
+        if order_id:
+            query["order_id"] = order_id
+        if station:
+            query["station"] = station
+        
+        events = list(machine_events_coll.find(
+            query,
+            {"_id": 0}
+        ).sort("ts", -1).limit(limit))
+        
+        # Convert datetime to ISO format for JSON serialization
+        for event in events:
+            if "ts" in event and hasattr(event["ts"], "isoformat"):
+                event["ts"] = event["ts"].isoformat()
+        
+        return jsonify({"events": events, "count": len(events)}), 200
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/alerts")
+def get_alerts():
+    """
+    Get alerts for an order
+    
+    Query params:
+    - order_id: Filter by order ID
+    - limit: Max number of alerts (default 50)
+    """
+    try:
+        order_id = request.args.get("order_id")
+        limit = int(request.args.get("limit", 50))
+        
+        query = {}
+        if order_id:
+            query["order_id"] = order_id
+        
+        alerts = list(machine_alerts_coll.find(
+            query,
+            {"_id": 0}
+        ).sort("timestamp", -1).limit(limit))
+        
+        # Convert datetime to ISO format for JSON serialization
+        for alert in alerts:
+            if "timestamp" in alert and hasattr(alert["timestamp"], "isoformat"):
+                alert["timestamp"] = alert["timestamp"].isoformat()
+        
+        return jsonify({"alerts": alerts, "count": len(alerts)}), 200
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/machines/laser-welding/thresholds")
+def get_laser_welding_thresholds():
+    """
+    Get current thresholds for an order
+    
+    Query params:
+    - order_id: Order ID
+    """
+    try:
+        order_id = request.args.get("order_id")
+        
+        if not order_id:
+            return jsonify({"error": "order_id required"}), 400
+        
+        thresholds = machine_thresholds_coll.find_one(
+            {"order_id": order_id, "machine": "Laser Tab Welding"},
+            {"_id": 0}
+        )
+        
+        if not thresholds:
+            return jsonify({"error": "No thresholds set for this order"}), 404
+        
+        # Convert datetime to ISO format
+        if "updated_at" in thresholds and hasattr(thresholds["updated_at"], "isoformat"):
+            thresholds["updated_at"] = thresholds["updated_at"].isoformat()
+        
+        return jsonify(thresholds), 200
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.get("/")
 def index():
     """API documentation"""
@@ -417,13 +681,21 @@ def index():
 <head><title>Factory Container Manager API</title></head>
 <body>
 <h1>Factory Container Manager API</h1>
-<h2>Endpoints:</h2>
+<h2>Order Management:</h2>
 <ul>
     <li>POST /api/orders/create - Create new order & launch container</li>
     <li>POST /api/orders/stop - Stop order & remove container</li>
     <li>GET /api/orders - List active orders</li>
     <li>GET /api/orders/{order_id} - Get order details</li>
     <li>GET /api/status - System status</li>
+</ul>
+<h2>Predictive Maintenance (Laser Welding):</h2>
+<ul>
+    <li>POST /api/machines/laser-welding/thresholds - Set temp/vibration thresholds</li>
+    <li>GET /api/machines/laser-welding/thresholds?order_id=... - Get thresholds</li>
+    <li>POST /api/machines/laser-welding/metrics - Send current metrics (slider values)</li>
+    <li>GET /api/machines/events?order_id=... - Get machine events</li>
+    <li>GET /api/alerts?order_id=... - Get alerts</li>
 </ul>
 </body>
 </html>
@@ -434,6 +706,9 @@ if __name__ == "__main__":
     # Ensure MongoDB indexes
     containers_coll.create_index("order_id", unique=True)
     ports_coll.create_index("port", unique=True)
+    machine_thresholds_coll.create_index([("order_id", 1), ("machine", 1)], unique=True)
+    machine_alerts_coll.create_index([("order_id", 1), ("timestamp", -1)])
+    machine_events_coll.create_index([("order_id", 1), ("ts", -1)])
     
     # Start MQTT listener for auto-completion
     def on_mqtt_message(client, userdata, msg):
@@ -457,6 +732,16 @@ if __name__ == "__main__":
                             {"order_id": order_id},
                             {"$set": {"status": "stopped", "stopped_at": datetime.utcnow()}}
                         )
+                        
+                        # Stop the Docker container
+                        try:
+                            container = docker_client.containers.get(container_info["container_id"])
+                            container.stop(timeout=3)
+                        except docker.errors.NotFound:
+                            pass  # Container already stopped/removed
+
+                        # Free port
+                        ports_coll.delete_one({"order_id": order_id})
         except Exception as e:
             print(f"Error in MQTT handler: {e}", file=sys.stderr, flush=True)
     
