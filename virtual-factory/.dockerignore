@@ -1,4 +1,4 @@
-# Docker ignore file for factory simulator
+# Docker ignore file for virtual factory simulator
 __pycache__/
 *.pyc
 *.pyo
@@ -12,14 +12,17 @@ build/
 .venv/
 venv/
 env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Environment and config
 .env
 .env.local
 
-# Logs and data (will be created in container)
+# Logs and runtime data
 logs/
-data/
+src/data/
 
 # IDE
 .vscode/
@@ -35,15 +38,9 @@ Thumbs.db
 .git/
 .gitignore
 
-# Documentation
-README.md
-*.md
-
-# Test files
-test_*.py
-
-# MES docker compose
-libre/
+# Tests and local-only helpers
+tests/
+run_all.sh
 
 # Other
 *.log

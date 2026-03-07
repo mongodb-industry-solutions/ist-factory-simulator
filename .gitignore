@@ -8,6 +8,11 @@ __pycache__/
 venv/
 ENV/
 env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage/
 
 # Environment variables
 .env
@@ -33,6 +38,7 @@ logs
 data/events.jsonl
 data/*.db
 data/*.sqlite
+virtual-factory/src/data/
 
 # MongoDB
 *.mongodb
@@ -49,7 +55,6 @@ erp/backups/*.sql.gz
 # MES demo
 mes/docker-compose.*.yml
 
-# Test files (except test_external_app.py which is part of the project)
-test_*.py
-!test_external_app.py
+# Ad-hoc root test scripts
+/test_*.py
 scratch/

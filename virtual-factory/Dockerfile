@@ -1,34 +1,25 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV UV_LINK_MODE=copy
+ENV PYTHONPATH=/app/src
 
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements and install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir uv
 
-# Copy application files
-COPY app.py .
-COPY simulator.py .
-COPY mqtt_pub.py .
+COPY pyproject.toml ./
+COPY README.md ./
+COPY .env.example ./
+COPY src ./src
 
-# Create logs directory
-RUN mkdir -p logs data
+RUN uv sync --no-dev
 
-# Environment variables (will be overridden at runtime)
-ENV ORDER_ID=""
-ENV MONGO_URI="mongodb://host.docker.internal:27017/"
-ENV MONGO_DB="factory_sim"
-ENV MQTT_HOST="host.docker.internal"
-ENV MQTT_PORT="1883"
-ENV PORT="5003"
+EXPOSE 5050
 
-# Expose port (will be mapped dynamically)
-EXPOSE ${PORT}
-
-# Run the SCADA application
-CMD python app.py
+CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5050"]

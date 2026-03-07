@@ -41,7 +41,7 @@ services:
           } catch (err) {
             rs.initiate({
               _id: "rs0",
-              members: [{ _id: 0, host: "localhost:27017" }]
+              members: [{ _id: 0, host: "mongodb:27017" }]
             });
             print("Replica set initialized.");
           }
@@ -56,6 +56,34 @@ services:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
+
+  simulator:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mongodb-rs-init:
+        condition: service_completed_successfully
+      mosquitto:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5050
+      PUBLIC_BASE_URL: http://localhost:5050
+      MONGO_URI: mongodb://mongodb:27017/?directConnection=true
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      INFLUX_HOST: ${SIMULATOR_INFLUX_HOST:-host.docker.internal}
+      LIBRE_PG_HOST: ${SIMULATOR_LIBRE_PG_HOST:-host.docker.internal}
+      ERPNEXT_URL: ${SIMULATOR_ERPNEXT_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:5050:5050"
 
 volumes:
   mongodb_data:
