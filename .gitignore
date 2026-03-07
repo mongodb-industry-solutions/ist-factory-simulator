@@ -12,6 +12,7 @@ env/
 # Environment variables
 .env
 .env.local
+erp/.env
 
 # IDEs
 .vscode/
@@ -25,7 +26,7 @@ env/
 Thumbs.db
 
 # Logs
-logs/*.log
+logs
 *.log
 
 # Data
@@ -40,6 +41,13 @@ data/*.sqlite
 *.tmp
 *.bak
 *.backup
+
+# ERP demo local-only secrets
+erp/backups/*-site_config_backup.json
+erp/backups/*.sql.gz
+
+# MES demo
+mes/docker-compose.*.yml
 
 # Test files (except test_external_app.py which is part of the project)
 test_*.py

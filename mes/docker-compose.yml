@@ -1,0 +1,155 @@
+x-common-postgres-variables: &common-postgres-variables
+  POSTGRES_USER: ${POSTGRES_USER:?set in mes/.env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in mes/.env}
+  POSTGRES_DB: ${POSTGRES_DB:?set in mes/.env}
+
+x-common-influx-variables: &common-influx-variables
+  INFLUXDB_DB: ${INFLUXDB_DB:?set in mes/.env}
+  INFLUXDB_USER: ${INFLUXDB_USER:?set in mes/.env}
+  INFLUXDB_USER_PASSWORD: ${INFLUXDB_USER_PASSWORD:?set in mes/.env}
+
+services:
+  postgres:
+    image: spruiktec/libre-postgres
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in mes/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in mes/.env}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?set in mes/.env}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  influx:
+    image: influxdb:1.8
+    restart: unless-stopped
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${INFLUX_PORT:?set in mes/.env}:8086"
+    environment: *common-influx-variables
+    volumes:
+      - influx_data:/var/lib/influxdb
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "influx -host 127.0.0.1 -execute 'SHOW DATABASES' >/dev/null 2>&1",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  configurator:
+    image: influxdb:1.8
+    restart: "no"
+    environment:
+      <<: [*common-postgres-variables, *common-influx-variables]
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set in mes/.env}
+    volumes:
+      - ./backups/postgres/libre_postgres_backup.sql:/seed/libre_postgres_backup.sql:ro
+      - ./backups/influx:/seed/libre_influx_backup:ro
+      - bootstrap_state:/state
+      - influx_data:/var/lib/influxdb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update >/dev/null
+        apt-get install -y --no-install-recommends postgresql-client >/dev/null
+        rm -rf /var/lib/apt/lists/*
+
+        marker="/state/configured"
+        if [ -f "$$marker" ]; then
+          echo "MES seed already restored, skipping."
+          exit 0
+        fi
+
+        until pg_isready -h postgres -U "$$POSTGRES_USER" -d postgres >/dev/null 2>&1; do
+          sleep 2
+        done
+
+        dropdb -h postgres -U "$$POSTGRES_USER" --if-exists "$$POSTGRES_DB" || true
+        createdb -h postgres -U "$$POSTGRES_USER" "$$POSTGRES_DB"
+        psql -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" < /seed/libre_postgres_backup.sql
+
+        rm -rf /var/lib/influxdb/meta/* /var/lib/influxdb/data/* /var/lib/influxdb/wal/*
+        influxd >/tmp/influx-bootstrap.log 2>&1 &
+        influx_pid="$$!"
+        cleanup_influx() {
+          kill "$$influx_pid" >/dev/null 2>&1 || true
+          wait "$$influx_pid" >/dev/null 2>&1 || true
+        }
+        trap cleanup_influx EXIT
+
+        until influx -host 127.0.0.1 -execute 'SHOW DATABASES' >/dev/null 2>&1; do
+          sleep 2
+        done
+
+        restore_attempt=0
+        until influxd restore -portable -host 127.0.0.1:8088 -db "$$INFLUXDB_DB" /seed/libre_influx_backup; do
+          restore_attempt="$$((restore_attempt + 1))"
+          if [ "$$restore_attempt" -ge 5 ]; then
+            cat /tmp/influx-bootstrap.log
+            exit 1
+          fi
+          sleep 2
+        done
+
+        cleanup_influx
+        trap - EXIT
+
+        touch "$$marker"
+
+  grafana:
+    image: spruiktec/libre-grafana
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:?set in mes/.env}:3000"
+    volumes:
+      - grafana_plugins:/var/lib/grafana/plugins
+      - grafana_provisioning:/etc/grafana/provisioning
+    environment:
+      <<: [*common-postgres-variables, *common-influx-variables]
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?set in mes/.env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in mes/.env}
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+      influx:
+        condition: service_healthy
+
+  postREST:
+    image: postgrest/postgrest:v12.2.12
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTREST_PORT:?set in mes/.env}:3000"
+    environment:
+      PGRST_DB_URI: postgres://${POSTGRES_USER:?set in mes/.env}:${POSTGRES_PASSWORD:?set in mes/.env}@postgres/${POSTGRES_DB:?set in mes/.env}
+      PGRST_DB_SCHEMA: public
+      PGRST_DB_ANON_ROLE: ${PGRST_DB_ANON_ROLE:?set in mes/.env}
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+
+volumes:
+  bootstrap_state:
+  grafana_plugins:
+  grafana_provisioning:
+  postgres_data:
+  influx_data:

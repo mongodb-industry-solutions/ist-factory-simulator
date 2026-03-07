@@ -4,27 +4,30 @@ A complete Industry 4.0 factory simulator implementing ISA-95 architecture with 
 
 ## Architecture Overview
 
-![Architecture Diagram](Architecture.png)
+![Architecture Diagram](./assets/architecture.png)
 
 ## Features
 
 ### ISA-95 Compliance
-- **Level 4**: ERP integration ready 
-- **Level 3**: MES integration 
+
+- **Level 4**: ERP integration ready
+- **Level 3**: MES integration
 - **Level 2**: SCADA system with real-time control
 - **Level 1**: Simulated production equipment
 
 ### Unified Namespace (UNS)
+
 - Complete genealogy tracking (cell → module → order)
 - Event-driven architecture via MQTT
 - Real-time data aggregation
-- Full traceability 
+- Full traceability
 
 ### Production Process
 
-![Process Overview](Process%20Overview.png)
+![Process Overview](./assets/process-overview.png)
 
 Simulates EV battery module assembly:
+
 1. **Cell Screening** - Test voltage and internal resistance
 2. **Tab Processing** - Prepare cell tabs
 3. **Z-Fold Stacking** - Assemble 4 cells
@@ -36,11 +39,10 @@ Simulates EV battery module assembly:
 9. **Helium Leak Test** - Seal integrity
 10. **Pack EOL Test** - Final electrical validation
 
-
 ## Prerequisites
 
 - Python 3.9+
-- MongoDB 
+- MongoDB
 - Mosquitto MQTT Broker
 - Docker & Docker Compose (for Libre MES)
 - macOS or Linux
@@ -48,6 +50,7 @@ Simulates EV battery module assembly:
 ## Installation
 
 ### 1. Clone Repository
+
 ```bash
 git clone https://github.com/yourusername/factory-simulators.git
 cd factory-simulators
@@ -56,6 +59,7 @@ cd factory-simulators
 ### 2. Install Dependencies
 
 **System packages:**
+
 ```bash
 # macOS
 brew install mongodb-community mosquitto
@@ -66,6 +70,7 @@ brew services start mosquitto
 ```
 
 **Python packages:**
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -75,11 +80,13 @@ pip install -r requirements.txt
 ### 3. Configure Environment
 
 Create `.env` file:
+
 ```bash
 cp .env.example .env
 ```
 
 Edit `.env` with your settings:
+
 ```bash
 # MQTT Configuration
 MQTT_HOST=localhost
@@ -119,13 +126,14 @@ Access Libre at http://localhost:3000 (Grafana)
 
 ## Quick Start
 
-
 ### 1. Start All Services
+
 ```bash
 ./run_all.sh
 ```
 
 This starts:
+
 - MongoDB (if not running)
 - SCADA containers (each order gets its own SCADA UI on a dynamic port, e.g. http://localhost:5100, 5101, ...)
 - MQTT → MongoDB consumer
@@ -136,6 +144,7 @@ This starts:
 ### 2. Create Production Order
 
 You can create and manage orders using the Test External App:
+
 - Go to http://localhost:8000
 - Fill in Product ID (`1` for EV-PM-4C-S, `2` for EV-PM-4C-P) and Quantity
 - Click **Start Production**
@@ -154,21 +163,22 @@ Or, you can still create orders in Libre MES (http://localhost:3000) as before.
 ### 4. View Results
 
 **Grafana Dashboards:**
+
 - http://localhost:3000 - OEE, performance, quality
 
 **MongoDB (Traceability):**
+
 ```bash
 mongosh factory_sim
 db.production_units.find().pretty()
 ```
-
-
 
 ## Data Model
 
 ### MongoDB Collections
 
 **`production_units`** - Unified Namespace (UNS)
+
 ```json
 {
   "_id": "ObjectId",
@@ -202,6 +212,7 @@ db.production_units.find().pretty()
 ```
 
 **`machine_events`** - Raw event log
+
 ```json
 {
   "event_id": "uuid",
@@ -216,10 +227,12 @@ db.production_units.find().pretty()
 ## ERPNext Setup
 
 ### Prerequisites
+
 - ERPNext v14+ running (Docker or native install)
 - API access enabled for your user
 
 ### 1. Generate API Keys in ERPNext
+
 1. Go to **Settings → User**
 2. Select your user
 3. Scroll to **API Access** section
@@ -227,7 +240,9 @@ db.production_units.find().pretty()
 5. Copy the **API Key** and **API Secret**
 
 ### 2. Configure Factory Simulator
+
 Add credentials to `.env`:
+
 ```bash
 ERPNEXT_URL=http://localhost:8080
 ERPNEXT_API_KEY=your_api_key_here
@@ -235,25 +250,32 @@ ERPNEXT_API_SECRET=your_api_secret_here
 ```
 
 ### 3. Required ERPNext Setup
+
 Ensure the following exist in ERPNext:
 
 **Company:**
+
 - Name: `EV Battery Maker`
 
 **Items:**
+
 - `EV-PM-4C-S` - EV Battery Module 4-Cell Series
 - `EV-PM-4C-P` - EV Battery Module 4-Cell Parallel
 
 **Warehouse:**
+
 - `Stores - EV`
 
 **Price List:**
+
 - `Standard Selling`
 
 **Customer (at least one):**
+
 - `H Motors` (or any customer name)
 
 ### 4. Test ERPNext Connection
+
 ```bash
 curl -X GET "http://localhost:8080/api/resource/Customer?limit_page_length=1" \
   -H "Authorization: token YOUR_API_KEY:YOUR_API_SECRET"
@@ -266,6 +288,7 @@ Base URL: `http://localhost:5050`
 ### Order Management
 
 #### Create Order
+
 Creates a new production order, launches SCADA container, and creates ERPNext Sales Order.
 
 ```http
@@ -282,6 +305,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "order_id": "ORD-20260227123456",
@@ -296,6 +320,7 @@ Content-Type: application/json
 ```
 
 #### Stop Order
+
 Stops production and removes the SCADA container.
 
 ```http
@@ -308,6 +333,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "order_id": "ORD-20260227123456",
@@ -316,11 +342,13 @@ Content-Type: application/json
 ```
 
 #### List Active Orders
+
 ```http
 GET /api/orders
 ```
 
 **Response:**
+
 ```json
 {
   "active_orders": [
@@ -340,16 +368,19 @@ GET /api/orders
 ```
 
 #### Get Order Details
+
 ```http
 GET /api/orders/{order_id}
 ```
 
 #### Get System Status
+
 ```http
 GET /api/status
 ```
 
 **Response:**
+
 ```json
 {
   "active_containers": 2,
@@ -363,6 +394,7 @@ GET /api/status
 ### Predictive Maintenance (Laser Welding)
 
 #### Set Thresholds
+
 Set temperature and vibration alert thresholds for an order.
 
 ```http
@@ -377,6 +409,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
@@ -387,11 +420,13 @@ Content-Type: application/json
 ```
 
 #### Get Thresholds
+
 ```http
 GET /api/machines/laser-welding/thresholds?order_id=ORD-20260227123456
 ```
 
 #### Send Metrics (Simulate Sensor Values)
+
 Sends current sensor values. Generates alert if value exceeds threshold.
 
 ```http
@@ -406,12 +441,13 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
   "alerts_generated": ["temperature"],
-  "temperature": {"value": 95, "threshold": 80, "exceeded": true},
-  "vibration": {"value": 45, "threshold": 50, "exceeded": false}
+  "temperature": { "value": 95, "threshold": 80, "exceeded": true },
+  "vibration": { "value": 45, "threshold": 50, "exceeded": false }
 }
 ```
 
@@ -420,11 +456,13 @@ Content-Type: application/json
 ### Machine Events & Alerts
 
 #### Get Machine Events
+
 ```http
 GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Welding&limit=50
 ```
 
 **Response:**
+
 ```json
 {
   "count": 10,
@@ -434,7 +472,7 @@ GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Weldi
       "station": "Laser Tab Welding",
       "batch_id": 1,
       "order_id": "ORD-20260227123456",
-      "metrics": {"laser_power_w": 800, "weld_ok": true},
+      "metrics": { "laser_power_w": 800, "weld_ok": true },
       "ts": "2026-02-27T12:00:00Z"
     }
   ]
@@ -442,11 +480,13 @@ GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Weldi
 ```
 
 #### Get Alerts
+
 ```http
 GET /api/alerts?order_id=ORD-20260227123456
 ```
 
 **Response:**
+
 ```json
 {
   "count": 2,
@@ -467,16 +507,20 @@ GET /api/alerts?order_id=ORD-20260227123456
 ---
 
 ### Multi-User Support
+
 All APIs are scoped by `order_id`, allowing multiple external apps to run simultaneously without interference. Each user creates their own order and all subsequent API calls include their `order_id`.
 
 ### Test External App
+
 A web-based UI is available at http://localhost:8000 to test all API endpoints:
+
 - Start/Stop simulators with customer info
 - Set predictive maintenance thresholds
 - Simulate sensor values with sliders
 - View alerts and machine events
 
 Run on different ports for multi-user testing:
+
 ```bash
 python test_external_app.py 8000  # User 1
 python test_external_app.py 8001  # User 2
@@ -485,47 +529,52 @@ python test_external_app.py 8001  # User 2
 ## Configuration
 
 ### Cycle Times
+
 Edit `app.py` to adjust station cycle times:
+
 ```python
 CYCLE_TIME_MIN = 1  # seconds between batches
 ```
 
 ### Product Configuration
+
 Products are configured in Libre MES (Postgres):
+
 - Product ID `1`: EV-PM-4C-S (4-cell series)
 - Product ID `2`: EV-PM-4C-P (4-cell parallel)
 
 ## Troubleshooting
 
 **MongoDB not starting:**
+
 ```bash
 brew services restart mongodb-community
 ```
 
 **MQTT connection failed:**
+
 ```bash
 brew services restart mosquitto
 ```
 
 **View logs:**
+
 ```bash
 tail -f logs/*.log
 ```
 
 **Clear MongoDB data:**
+
 ```bash
 mongosh factory_sim --eval "db.production_units.deleteMany({}); db.machine_events.deleteMany({});"
 ```
 
 ## Roadmap
 
-
-
 ## License
 
 MIT License - see LICENSE file
 
-
 ## Contact
 
-For questions or support, reach out to humza.akhtar@mongodb.com 
+For questions or support, reach out to humza.akhtar@mongodb.com

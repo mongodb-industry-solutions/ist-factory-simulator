@@ -29,9 +29,18 @@ fi
 
 echo -e "${GREEN}✓ Virtual environment activated${NC}"
 
-# Check if MongoDB is running
-if ! pgrep -x "mongod" > /dev/null; then
-    echo -e "${YELLOW}MongoDB not running. Starting...${NC}"
+# Ensure the per-order SCADA image exists in the moved package location.
+if ! docker image inspect factory-scada:latest > /dev/null 2>&1; then
+    echo -e "${YELLOW}SCADA image not found. Building from virtual-factory/...${NC}"
+    docker build -t factory-scada:latest .
+fi
+
+echo -e "${GREEN}✓ SCADA image ready${NC}"
+
+# Check if MongoDB is reachable on the expected port. This also supports the
+# Docker-published port from the local docker-compose stack.
+if ! lsof -iTCP:27017 -sTCP:LISTEN -t > /dev/null 2>&1; then
+    echo -e "${YELLOW}MongoDB not reachable on port 27017. Starting local mongod...${NC}"
     mkdir -p "$HOME/data/db"
     cd "$HOME"
     mongod --dbpath data/db --replSet rs0 > "$SCRIPT_DIR/logs/mongodb.log" 2>&1 &
@@ -44,16 +53,17 @@ if ! pgrep -x "mongod" > /dev/null; then
     
     echo -e "${GREEN}✓ MongoDB started as replica set (PID: $MONGODB_PID)${NC}"
 else
-    echo -e "${GREEN}✓ MongoDB already running${NC}"
+    echo -e "${GREEN}✓ MongoDB reachable on port 27017${NC}"
 fi
 
-# Check if Mosquitto is running
-if ! pgrep -x "mosquitto" > /dev/null; then
-    echo -e "${YELLOW}Mosquitto not running. Starting...${NC}"
+# Check if Mosquitto is reachable on the expected port. This also supports the
+# Docker-published port from the local docker-compose stack.
+if ! lsof -iTCP:1883 -sTCP:LISTEN -t > /dev/null 2>&1; then
+    echo -e "${YELLOW}Mosquitto not reachable on port 1883. Starting local broker...${NC}"
     brew services start mosquitto
     sleep 1
 fi
-echo -e "${GREEN}✓ Mosquitto running${NC}"
+echo -e "${GREEN}✓ Mosquitto reachable on port 1883${NC}"
 
 # Function to cleanup on exit
 cleanup() {
