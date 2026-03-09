@@ -54,16 +54,13 @@ git clone https://github.com/mongodb-industry-solutions/ist-factory-simulator.gi
 cd ist-factory-simulator
 ```
 
-### 2. Generate Local Env Files
+### 2. Create Local `.env` Files
 
 ```bash
-make start
+cp erp/.env.example erp/.env
+cp mes/.env.example mes/.env
+cp virtual-factory/.env.example virtual-factory/.env
 ```
-
-On a fresh clone, the first `make start` does two things:
-
-- creates `erp/.env`, `mes/.env`, and `virtual-factory/.env` from their committed `.env.example` files when missing
-- stops with a message if `erp/.env` or `mes/.env` still contains `<your-password>` placeholders
 
 ### 3. Update the Generated `.env` Files
 
@@ -80,7 +77,7 @@ You can also review `virtual-factory/.env` if you need to override hostnames, po
 make start
 ```
 
-After the placeholders are replaced, `make start` starts the ERPNext demo, the MES stack, and the virtual factory from the repository root.
+`make start` starts the ERPNext demo, the MES stack, and the virtual factory from the repository root.
 
 The first startup can take a few minutes because the ERP and MES stacks restore seeded data on first boot.
 
@@ -123,7 +120,7 @@ Stops all three stacks and removes their Compose volumes for a clean reset.
 
 ## Make Targets
 
-- `make start`: create missing env files, validate placeholders, and start ERP, MES, and virtual factory
+- `make start`: start ERP, MES, and virtual factory
 - `make down`: stop all three stacks and keep their data
 - `make clear`: stop all three stacks and remove their Compose volumes
 - `make up-erp` or `make up erp`: start only ERP

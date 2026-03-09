@@ -23,13 +23,11 @@ VF_COMPOSE := virtual-factory/docker-compose.yml
 	up-erp up-mes up-virtual-factory \
 	down-erp down-mes down-virtual-factory \
 	clear-erp clear-mes clear-virtual-factory \
-	erp mes virtual-factory \
-	ensure-erp-env ensure-mes-env ensure-virtual-factory-env \
-	validate-erp-env validate-mes-env
+	erp mes virtual-factory
 
 help:
 	@printf "Available targets:\n"
-	@printf "  make start                Create missing env files and start all stacks\n"
+	@printf "  make start                Start ERP, MES, and virtual factory\n"
 	@printf "  make down                 Stop all stacks and keep volumes\n"
 	@printf "  make clear                Stop all stacks and remove volumes\n"
 	@printf "  make up-erp               Start only ERP (alias: make up erp)\n"
@@ -45,34 +43,13 @@ help:
 up:
 	@:
 
-ensure-erp-env:
-	@if [ ! -f "$(ERP_ENV)" ]; then cp "$(ERP_ENV_EXAMPLE)" "$(ERP_ENV)"; echo "Created $(ERP_ENV) from $(ERP_ENV_EXAMPLE)"; fi
-
-ensure-mes-env:
-	@if [ ! -f "$(MES_ENV)" ]; then cp "$(MES_ENV_EXAMPLE)" "$(MES_ENV)"; echo "Created $(MES_ENV) from $(MES_ENV_EXAMPLE)"; fi
-
-ensure-virtual-factory-env:
-	@if [ ! -f "$(VF_ENV)" ]; then cp "$(VF_ENV_EXAMPLE)" "$(VF_ENV)"; echo "Created $(VF_ENV) from $(VF_ENV_EXAMPLE)"; fi
-
-validate-erp-env:
-	@if grep -Fq '<your-password>' "$(ERP_ENV)"; then \
-		echo "Update placeholder values in $(ERP_ENV) before starting ERP."; \
-		exit 1; \
-	fi
-
-validate-mes-env:
-	@if grep -Fq '<your-password>' "$(MES_ENV)"; then \
-		echo "Update placeholder values in $(MES_ENV) before starting MES."; \
-		exit 1; \
-	fi
-
-up-erp: ensure-erp-env validate-erp-env
+up-erp:
 	$(COMPOSE) --project-name "$(ERP_PROJECT)" --env-file "$(ERP_ENV)" -f "$(ERP_COMPOSE)" up -d
 
-up-mes: ensure-mes-env validate-mes-env
+up-mes:
 	$(COMPOSE) --project-name "$(MES_PROJECT)" --env-file "$(MES_ENV)" -f "$(MES_COMPOSE)" up -d
 
-up-virtual-factory: ensure-virtual-factory-env
+up-virtual-factory:
 	$(COMPOSE) --project-name "$(VF_PROJECT)" --env-file "$(VF_ENV)" -f "$(VF_COMPOSE)" up -d --build
 
 erp: up-erp
@@ -83,24 +60,24 @@ virtual-factory: up-virtual-factory
 
 start: up-erp up-mes up-virtual-factory
 
-down-erp: ensure-erp-env
+down-erp:
 	$(COMPOSE) --project-name "$(ERP_PROJECT)" --env-file "$(ERP_ENV)" -f "$(ERP_COMPOSE)" down --remove-orphans
 
-down-mes: ensure-mes-env
+down-mes:
 	$(COMPOSE) --project-name "$(MES_PROJECT)" --env-file "$(MES_ENV)" -f "$(MES_COMPOSE)" down --remove-orphans
 
-down-virtual-factory: ensure-virtual-factory-env
+down-virtual-factory:
 	$(COMPOSE) --project-name "$(VF_PROJECT)" --env-file "$(VF_ENV)" -f "$(VF_COMPOSE)" down --remove-orphans
 
 down: down-virtual-factory down-mes down-erp
 
-clear-erp: ensure-erp-env
+clear-erp:
 	$(COMPOSE) --project-name "$(ERP_PROJECT)" --env-file "$(ERP_ENV)" -f "$(ERP_COMPOSE)" down --volumes --remove-orphans
 
-clear-mes: ensure-mes-env
+clear-mes:
 	$(COMPOSE) --project-name "$(MES_PROJECT)" --env-file "$(MES_ENV)" -f "$(MES_COMPOSE)" down --volumes --remove-orphans
 
-clear-virtual-factory: ensure-virtual-factory-env
+clear-virtual-factory:
 	$(COMPOSE) --project-name "$(VF_PROJECT)" --env-file "$(VF_ENV)" -f "$(VF_COMPOSE)" down --volumes --remove-orphans
 
 clear: clear-virtual-factory clear-mes clear-erp
