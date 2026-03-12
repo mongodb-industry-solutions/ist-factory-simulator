@@ -34,6 +34,9 @@ services:
       - /bin/sh
       - -ec
       - |
+        until mongosh mongodb://mongodb:27017/admin --quiet --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)' >/dev/null 2>&1; do
+          sleep 1
+        done
         mongosh mongodb://mongodb:27017/admin --quiet --eval '
           try {
             rs.status();
