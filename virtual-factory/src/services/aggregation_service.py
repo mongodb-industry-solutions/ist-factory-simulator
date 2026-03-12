@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pymongo import ASCENDING
+from pymongo import ASCENDING, DESCENDING
 
 from integrations.mongo import MongoStore, serialize_document
 
@@ -162,6 +162,17 @@ class AggregationService:
             upsert=True,
         )
         return serialize_document(unit)
+
+    def list_production_units(self, limit: int = 25) -> dict[str, Any]:
+        docs = list(
+            self.mongo.production_units.find({})
+            .sort("completed_at", DESCENDING)
+            .limit(limit)
+        )
+        return {
+            "production_units": [serialize_document(doc) for doc in docs],
+            "count": len(docs),
+        }
 
     def handle_station_event(self, payload: dict[str, Any]) -> None:
         if payload.get("station") != "Pack EOL Test":

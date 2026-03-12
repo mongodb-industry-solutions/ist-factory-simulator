@@ -16,6 +16,10 @@ def _alert_service(request: Request):
     return request.app.state.alert_service
 
 
+def _aggregation_service(request: Request):
+    return request.app.state.aggregation_service
+
+
 @router.post("/api/machines/laser-welding/thresholds")
 def set_laser_welding_thresholds(payload: ThresholdsRequest, request: Request):
     try:
@@ -61,6 +65,17 @@ def get_machine_events(
 ):
     try:
         return _machine_service(request).get_machine_events(order_id=order_id, station=station, limit=limit)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/api/production-units")
+def get_production_units(
+    request: Request,
+    limit: int = Query(default=10, ge=1, le=100),
+):
+    try:
+        return _aggregation_service(request).list_production_units(limit=limit)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 

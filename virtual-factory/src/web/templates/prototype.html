@@ -2,16 +2,16 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Factory Simulator Prototype</title>
-  <link rel="stylesheet" href="{{ request.url_for('static', path='prototype.css') }}" />
+  <title>Leafy Factory</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='prototype.css') }}?v=leafy-3" />
 </head>
 <body>
-  <h1>Factory Simulator Prototype</h1>
+  <h1>Leafy Factory</h1>
 
   <div id="currentOrderInfo" class="current-order hidden">
     <strong>Current Order:</strong> <span id="currentOrderId"></span> |
     <strong>SCADA:</strong> <a id="currentScadaUrl" href="#" target="_blank"></a> |
-    <button class="stop" onclick="stopCurrentOrder()">Stop Simulator</button>
+    <button class="btn-danger stop" onclick="stopCurrentOrder()">Stop Simulator</button>
   </div>
 
   <div class="row">
@@ -38,7 +38,7 @@
           <input type="date" id="delivery_date" value="" />
         </div>
 
-        <button class="start top-gap" onclick="createOrder()">Start Simulator</button>
+        <button class="btn-primary start top-gap" onclick="createOrder()">Start Simulator</button>
         <div class="output" id="createOutput"></div>
       </div>
 
@@ -50,7 +50,7 @@
           <div class="slider-row">
             <span class="slider-label">Temp Threshold:</span>
             <input type="number" id="tempThreshold" class="threshold-input" value="80" min="0" max="200" /> C
-            <button onclick="setThresholds()">Set Thresholds</button>
+            <button class="btn-primary" onclick="setThresholds()">Set Thresholds</button>
           </div>
           <div class="slider-row">
             <span class="slider-label">Vibration Threshold:</span>
@@ -78,13 +78,13 @@
     </div>
 
     <div class="col">
-      <div class="section">
+      <div class="section right-stack-card">
         <h2>Alerts</h2>
-        <button onclick="loadAlerts()">Refresh Alerts</button>
+        <button class="btn-default" onclick="loadAlerts()">Refresh Alerts</button>
         <div id="alertsList"></div>
       </div>
 
-      <div class="section">
+      <div class="section right-stack-card">
         <h2>Machine Events</h2>
         <select id="station_name">
           <option value="">All Stations</option>
@@ -99,18 +99,28 @@
           <option value="Helium Leak Test">Helium Leak Test</option>
           <option value="Pack EOL Test">Pack EOL Test</option>
         </select>
-        <button onclick="loadMachineEvents()">Load Events</button>
+        <button class="btn-default" onclick="loadMachineEvents()">Load Events</button>
         <div class="output" id="eventsOutput"></div>
+      </div>
+
+      <div class="section right-stack-card">
+        <div class="section-header">
+          <h2>Recent Production Units</h2>
+          <button class="btn-default" onclick="loadProductionUnits()">Refresh Units</button>
+        </div>
+        <div id="productionUnitsList"></div>
       </div>
     </div>
   </div>
 
   <div class="section">
-    <h2>All Active Orders</h2>
-    <button onclick="listOrders()">Refresh List</button>
+    <div class="section-header">
+      <h2>All Active Orders</h2>
+      <button class="btn-default" onclick="listOrders()">Refresh List</button>
+    </div>
     <div id="ordersList"></div>
   </div>
 
-  <script src="{{ request.url_for('static', path='prototype.js') }}"></script>
+  <script src="{{ request.url_for('static', path='prototype.js') }}?v=leafy-3"></script>
 </body>
 </html>

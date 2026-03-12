@@ -11,9 +11,9 @@ dependencies = [
   "python-dotenv",
   "paho-mqtt",
   "pymongo",
-  "influxdb",
   "psycopg2-binary",
   "requests",
+  "influxdb-client>=1.50.0",
 ]
 
 [dependency-groups]

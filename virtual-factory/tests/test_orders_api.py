@@ -50,7 +50,43 @@ def test_prototype_page_is_served(test_settings):
         response = client.get("/prototype")
 
     assert response.status_code == 200
-    assert "Factory Simulator Prototype" in response.text
+    assert "Leafy Factory" in response.text
+
+
+def test_list_production_units_endpoint(test_settings):
+    app = create_app(test_settings, start_workers=False, initialize_storage=False)
+    captured = {}
+
+    def fake_list_production_units(limit):
+        captured["limit"] = limit
+        return {
+            "production_units": [
+                {
+                    "order_id": "ORD-TEST",
+                    "batch_id": 7,
+                    "final_status": "pass",
+                }
+            ],
+            "count": 1,
+        }
+
+    app.state.aggregation_service.list_production_units = fake_list_production_units
+
+    with TestClient(app) as client:
+        response = client.get("/api/production-units?limit=5")
+
+    assert response.status_code == 200
+    assert captured["limit"] == 5
+    assert response.json() == {
+        "production_units": [
+            {
+                "order_id": "ORD-TEST",
+                "batch_id": 7,
+                "final_status": "pass",
+            }
+        ],
+        "count": 1,
+    }
 
 
 def test_root_page_lists_navigation_options(test_settings):

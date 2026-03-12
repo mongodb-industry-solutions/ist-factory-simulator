@@ -5,6 +5,34 @@ function apiUrl(path) {
   return path;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatTimestamp(value) {
+  if (!value) {
+    return "N/A";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  return date.toLocaleString();
+}
+
+function formatCycleTime(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) {
+    return "N/A";
+  }
+  return `${seconds.toFixed(1)}s`;
+}
+
 async function createOrder() {
   const product_id = document.getElementById("product_id").value;
   const quantity = parseInt(document.getElementById("quantity").value, 10);
@@ -78,11 +106,11 @@ async function listOrders() {
         const isCurrentOrder = order.order_id === currentOrderId;
         const scadaUrl = order.scada_url || order.scada_path || "";
         html += `
-          <div class="container-card running" style="${isCurrentOrder ? "background: #e9f7ef;" : ""}">
+          <div class="container-card running ${isCurrentOrder ? "current-order-card" : ""}">
             <strong>Order ID:</strong> ${order.order_id} ${isCurrentOrder ? "(Your Order)" : ""}<br>
             <strong>Customer:</strong> ${order.customer || "N/A"} | <strong>Sales Order:</strong> ${order.sales_order || "N/A"}<br>
             <strong>SCADA URL:</strong> <a href="${scadaUrl}" target="_blank">${scadaUrl}</a><br>
-            <button class="stop" onclick="stopOrder('${order.order_id}')">Stop Order</button>
+            <button class="btn-danger stop" onclick="stopOrder('${order.order_id}')">Stop Order</button>
           </div>
         `;
       });
@@ -93,6 +121,45 @@ async function listOrders() {
     document.getElementById("ordersList").innerHTML = html;
   } catch (error) {
     document.getElementById("ordersList").innerHTML = "Error: " + error;
+  }
+}
+
+async function loadProductionUnits() {
+  const target = document.getElementById("productionUnitsList");
+  if (!target) {
+    return;
+  }
+
+  try {
+    const response = await fetch(apiUrl("/api/production-units?limit=8"));
+    const data = await response.json();
+
+    let html = "";
+    if (data.production_units && data.production_units.length > 0) {
+      data.production_units.forEach((unit) => {
+        const order = unit.order || {};
+        const status = unit.final_status === "pass" ? "Pass" : "Fail";
+        const statusClass = unit.final_status === "pass" ? "status-pass" : "status-fail";
+        const processCount = Object.keys(unit.process || {}).length;
+        html += `
+          <div class="container-card production-unit-card">
+            <div class="card-header">
+              <strong>Order ${escapeHtml(unit.order_id || "N/A")} · Batch ${escapeHtml(unit.batch_id || "N/A")}</strong>
+              <span class="status-pill ${statusClass}">${status}</span>
+            </div>
+            <div class="card-meta">Completed ${escapeHtml(formatTimestamp(unit.completed_at))}</div>
+            <div><strong>Customer:</strong> ${escapeHtml(order.customer || "N/A")} | <strong>Sales Order:</strong> ${escapeHtml(order.sales_order || "N/A")}</div>
+            <div><strong>Cycle Time:</strong> ${escapeHtml(formatCycleTime(unit.cycle_time_sec))} | <strong>Cells:</strong> ${escapeHtml((unit.cells || []).length)} | <strong>Process Steps:</strong> ${escapeHtml(processCount)}</div>
+          </div>
+        `;
+      });
+    } else {
+      html = '<div class="empty-state">No production units yet. Complete a pack EOL test to see finished units here.</div>';
+    }
+
+    target.innerHTML = html;
+  } catch (error) {
+    target.innerHTML = "Error: " + error;
   }
 }
 
@@ -271,7 +338,9 @@ async function loadMachineEvents() {
 }
 
 setInterval(listOrders, 5000);
+setInterval(loadProductionUnits, 5000);
 setInterval(loadAlerts, 3000);
 
 listOrders();
+loadProductionUnits();
 loadAlerts();

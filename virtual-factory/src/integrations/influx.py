@@ -3,7 +3,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from influxdb import InfluxDBClient
+import requests
+from influxdb_client import InfluxDBClient
+from influxdb_client.client.write_api import SYNCHRONOUS
 
 from config import Settings
 
@@ -12,14 +14,12 @@ class InfluxGateway:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def _client(self) -> InfluxDBClient:
-        return InfluxDBClient(
-            host=self.settings.influx_host,
-            port=self.settings.influx_port,
-            username=self.settings.influx_user,
-            password=self.settings.influx_pass,
-            database=self.settings.influx_db,
-        )
+    def _client_and_bucket(self) -> tuple[InfluxDBClient, str]:
+        token = f"{self.settings.influx_user}:{self.settings.influx_pass}"
+        bucket = f"{self.settings.influx_db}/autogen"
+        url = f"http://{self.settings.influx_host}:{self.settings.influx_port}"
+        client = InfluxDBClient(url=url, token=token, org="-")
+        return client, bucket
 
     @staticmethod
     def _now() -> datetime:
@@ -27,7 +27,7 @@ class InfluxGateway:
 
     def create_mes_order(self, order_id: str, product_id: str, quantity: int) -> str:
         mes_order_id = f"{int(self._now().timestamp() * 1000) % 1000000:06d}"
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         now = self._now()
         timestamp_ms = now.timestamp() * 1000
         json_body = [
@@ -52,7 +52,8 @@ class InfluxGateway:
             }
         ]
         try:
-            client.write_points(json_body)
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=json_body)
         except Exception as exc:
             print(f"[influx] Error creating MES order: {exc}")
         finally:
@@ -60,7 +61,7 @@ class InfluxGateway:
         return mes_order_id
 
     def update_mes_order_status(self, mes_order_id: str, status: str, quantity: int = 0, product_id: str = "1") -> None:
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         now = self._now()
         fields: dict[str, Any] = {
             "order_state": status,
@@ -89,7 +90,8 @@ class InfluxGateway:
             "fields": fields,
         }
         try:
-            client.write_points([point])
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=[point])
         except Exception as exc:
             print(f"[influx] Error updating MES order: {exc}")
         finally:
@@ -124,9 +126,10 @@ class InfluxGateway:
             },
             "time": self._now().isoformat(),
         }
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         try:
-            client.write_points([point])
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=[point])
         except Exception as exc:
             print(f"[influx] Error writing availability: {exc}")
         finally:
@@ -150,9 +153,10 @@ class InfluxGateway:
             },
             "time": self._now().isoformat(),
         }
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         try:
-            client.write_points([point])
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=[point])
         except Exception as exc:
             print(f"[influx] Error writing performance: {exc}")
         finally:
@@ -165,9 +169,10 @@ class InfluxGateway:
             "fields": {"Temp": int(good_qty)},
             "time": self._now().isoformat(),
         }
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         try:
-            client.write_points([point])
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=[point])
         except Exception as exc:
             print(f"[influx] Error writing quality: {exc}")
         finally:
@@ -198,9 +203,10 @@ class InfluxGateway:
             "fields": fields,
             "time": now.isoformat(),
         }
-        client = self._client()
+        client, bucket = self._client_and_bucket()
         try:
-            client.write_points([point])
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(bucket=bucket, org="-", record=[point])
         except Exception as exc:
             print(f"[influx] Error writing order performance: {exc}")
         finally:
@@ -208,25 +214,27 @@ class InfluxGateway:
 
     def query_last_order_performance(self) -> dict[tuple[str, str], dict[str, Any]]:
         query = "SELECT last(*) FROM OrderPerformance GROUP BY order_id, product_id"
-        client = self._client()
+        url = f"http://{self.settings.influx_host}:{self.settings.influx_port}/query"
+        auth = (self.settings.influx_user, self.settings.influx_pass)
+        params = {"db": self.settings.influx_db, "q": query}
         results: dict[tuple[str, str], dict[str, Any]] = {}
         try:
-            response = client.query(query)
-            for key, points in response.items():
-                if len(key) != 2 or not isinstance(key[1], dict):
-                    continue
-                tags = key[1]
-                order_id = tags.get("order_id")
-                product_id = tags.get("product_id")
-                if not order_id or not product_id:
-                    continue
-                point_list = list(points) if not isinstance(points, list) else points
-                if point_list:
-                    results[(order_id, product_id)] = point_list[0]
+            resp = requests.get(url, params=params, auth=auth)
+            resp.raise_for_status()
+            data = resp.json()
+            for result in data.get("results", []):
+                for series in result.get("series", []):
+                    tags = series.get("tags", {})
+                    order_id = tags.get("order_id")
+                    product_id = tags.get("product_id")
+                    if not order_id or not product_id:
+                        continue
+                    cols = series.get("columns", [])
+                    vals = series.get("values", [])
+                    if vals:
+                        results[(order_id, product_id)] = dict(zip(cols, vals[0]))
         except Exception as exc:
             print(f"[influx] Error querying order performance: {exc}")
-        finally:
-            client.close()
         return results
 
     def query_last_line_performance(self) -> list[tuple[dict[str, str], dict[str, Any]]]:
@@ -236,18 +244,21 @@ class InfluxGateway:
             WHERE time > now() - 1m
             GROUP BY Site, Area, Line
         """
-        client = self._client()
+        url = f"http://{self.settings.influx_host}:{self.settings.influx_port}/query"
+        auth = (self.settings.influx_user, self.settings.influx_pass)
+        params = {"db": self.settings.influx_db, "q": query}
         rows: list[tuple[dict[str, str], dict[str, Any]]] = []
         try:
-            response = client.query(query)
-            for key, points in response.items():
-                if len(key) != 2 or not isinstance(key[1], dict):
-                    continue
-                point_list = list(points) if not isinstance(points, list) else points
-                if point_list:
-                    rows.append((key[1], point_list[0]))
+            resp = requests.get(url, params=params, auth=auth)
+            resp.raise_for_status()
+            data = resp.json()
+            for result in data.get("results", []):
+                for series in result.get("series", []):
+                    tags = series.get("tags", {})
+                    cols = series.get("columns", [])
+                    vals = series.get("values", [])
+                    if vals:
+                        rows.append((tags, dict(zip(cols, vals[0]))))
         except Exception as exc:
             print(f"[influx] Error querying line performance: {exc}")
-        finally:
-            client.close()
         return rows
