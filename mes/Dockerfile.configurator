@@ -39,6 +39,6 @@ CMD ["marker=\"/state/configured\"; \
         kill \"$influx_pid\" >/dev/null 2>&1 || true; \
         wait \"$influx_pid\" >/dev/null 2>&1 || true; \
         touch \"$marker\"; \
-      fi; \
-      echo \"Sleeping infinitely to keep container alive...\"; \
-      exec sleep infinity"]
+  fi; \
+  echo \"Sleeping infinitely to keep container alive...\"; \
+  exec tail -f /dev/null"]

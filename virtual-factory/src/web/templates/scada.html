@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>EV Pouch Line SCADA</title>
-  <link rel="stylesheet" href="{{ request.url_for('static', path='scada.css') }}" />
+  <link rel="stylesheet" href="/static/scada.css" />
 </head>
 <body data-order-id="{{ order_id }}">
   <div class="page-header">
@@ -33,6 +33,6 @@
   <script>
     window.SCADA_STATIONS = {{ stations | tojson }};
   </script>
-  <script src="{{ request.url_for('static', path='scada.js') }}"></script>
+  <script src="/static/scada.js"></script>
 </body>
 </html>

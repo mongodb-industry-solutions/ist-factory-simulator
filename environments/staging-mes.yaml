@@ -5,10 +5,14 @@ env:
   APP_NAME: factory-simulator-mes
 
   GF_SERVER_HTTP_PORT: "8080"
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5432"
   POSTGRES_USER: postgres
   POSTGRES_DB: smartfactory
   INFLUXDB_DB: smart_factory
   INFLUXDB_USER: admin
+  INFLUXDB_HOST: localhost
+  INFLUXDB_PORT: "8086"
   GRAFANA_ADMIN_USER: admin
   PGRST_DB_ANON_ROLE: web_anon
 
