@@ -96,7 +96,7 @@ services:
           bench --site $$SITE_NAME set-config redis_socketio redis://redis-queue:6379
           
           echo "Restoring Database from backup..."
-          bench --site $$SITE_NAME restore /home/frappe/backups/20260305_133141-frontend-database.sql --db-root-password $$MYSQL_ROOT_PASSWORD
+          echo "y" | bench --site $$SITE_NAME restore /home/frappe/backups/20260305_133141-frontend-database.sql --db-root-password $$MYSQL_ROOT_PASSWORD
 
           # Reset the public demo login from env instead of committing password hashes.
           bench --site $$SITE_NAME set-admin-password $$ADMIN_PASSWORD

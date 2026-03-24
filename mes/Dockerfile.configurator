@@ -15,29 +15,31 @@ CMD ["marker=\"/state/configured\"; \
       if [ -f \"$marker\" ]; then \
         echo \"MES seed already restored, skipping.\"; \
       else \
-        until pg_isready -h postgres -U \"$POSTGRES_USER\" -d postgres >/dev/null 2>&1; do \
+        until pg_isready -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres >/dev/null 2>&1; do \
           sleep 2; \
         done; \
-        dropdb -h postgres -U \"$POSTGRES_USER\" --if-exists \"$POSTGRES_DB\" || true; \
-        createdb -h postgres -U \"$POSTGRES_USER\" \"$POSTGRES_DB\"; \
-        psql -h postgres -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
-        rm -rf /var/lib/influxdb/meta/* /var/lib/influxdb/data/* /var/lib/influxdb/wal/*; \
-        influxd >/tmp/influx-bootstrap.log 2>&1 & \
-        influx_pid=\"$!\"; \
-        until influx -host localhost -execute 'SHOW DATABASES' >/dev/null 2>&1; do \
-          sleep 2; \
-        done; \
-        restore_attempt=0; \
-        until influxd restore -portable -host localhost:8088 -db \"$INFLUXDB_DB\" /seed/libre_influx_backup; do \
-          restore_attempt=\"$((restore_attempt + 1))\"; \
-          if [ \"$restore_attempt\" -ge 5 ]; then \
-            cat /tmp/influx-bootstrap.log; \
-            exit 1; \
-          fi; \
-          sleep 2; \
-        done; \
-        kill \"$influx_pid\" >/dev/null 2>&1 || true; \
-        wait \"$influx_pid\" >/dev/null 2>&1 || true; \
+        if psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -c '\\q' 2>/dev/null; then \
+          echo \"MES DB already exists.\"; \
+        else \
+          createdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" \"$POSTGRES_DB\" || true; \
+          psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
+        fi; \
+        if influx -host localhost -execute 'SHOW DATABASES' | grep -qw \"$INFLUXDB_DB\"; then \
+          echo \"MES Influx DB already exists.\"; \
+        else \
+          until influx -host localhost -execute 'SHOW DATABASES' >/dev/null 2>&1; do \
+            sleep 2; \
+          done; \
+          restore_attempt=0; \
+          until influxd restore -portable -host localhost:8088 -db \"$INFLUXDB_DB\" /seed/libre_influx_backup; do \
+            restore_attempt=\"$((restore_attempt + 1))\"; \
+            if [ \"$restore_attempt\" -ge 5 ]; then \
+              echo \"Influx restore failed\"; \
+              exit 1; \
+            fi; \
+            sleep 2; \
+          done; \
+        fi; \
         touch \"$marker\"; \
   fi; \
   echo \"Sleeping infinitely to keep container alive...\"; \

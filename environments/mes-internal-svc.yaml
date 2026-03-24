@@ -17,3 +17,21 @@ spec:
       port: 8086
       targetPort: 8086
       protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: industrysolutions
+spec:
+  type: ExternalName
+  externalName: localhost
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: influx
+  namespace: industrysolutions
+spec:
+  type: ExternalName
+  externalName: localhost
