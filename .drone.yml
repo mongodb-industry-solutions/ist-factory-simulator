@@ -223,14 +223,14 @@ steps:
       AWS_DEFAULT_REGION: us-east-1
     commands:
       # Find the digest of 'latest' which represents what is currently in staging, then tag it with the current commit
-      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
-      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
       
-      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-backend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
-      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-backend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-backend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-backend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
       
-      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
-      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
 
   # Deploy ERP to Production
   - name: deploy-erp-prod
@@ -277,7 +277,7 @@ steps:
       namespace: industrysolutions
     commands:
       # Change the service name to prod internally using sed
-      - sed 's/name: factory-simulator-mes-internal/name: factory-simulator-mes-prod-internal/g' environments/mes-internal-svc.yaml | kubectl apply -f -
+      - "sed 's/name: factory-simulator-mes-internal/name: factory-simulator-mes-prod-internal/g' environments/mes-internal-svc.yaml | kubectl apply -f -"
 
   - name: retag-mes-images-for-prod
     image: amazon/aws-cli
@@ -288,8 +288,8 @@ steps:
         from_secret: ecr_secret_key
       AWS_DEFAULT_REGION: us-east-1
     commands:
-      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
-      - aws ecr put-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
 
   - name: deploy-mes-prod
     image: public.ecr.aws/kanopy/drone-helm:v3
@@ -331,8 +331,8 @@ steps:
         from_secret: ecr_secret_key
       AWS_DEFAULT_REGION: us-east-1
     commands:
-      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
-      - aws ecr put-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
 
   - name: deploy-virtual-factory-prod
     image: public.ecr.aws/kanopy/drone-helm:v3
