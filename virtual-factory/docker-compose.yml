@@ -1,6 +1,7 @@
 services:
   mongodb:
     image: mongo:8.0
+    profiles: ["local"]
     restart: unless-stopped
     command:
       - mongod
@@ -26,6 +27,7 @@ services:
 
   mongodb-rs-init:
     image: mongo:8.0
+    profiles: ["local"]
     restart: "no"
     depends_on:
       mongodb:
@@ -63,12 +65,15 @@ services:
   simulator:
     build:
       context: .
+    profiles: ["local", "atlas"]
     restart: unless-stopped
     depends_on:
       mongodb:
         condition: service_healthy
+        required: false
       mongodb-rs-init:
         condition: service_completed_successfully
+        required: false
       mosquitto:
         condition: service_started
     env_file:
@@ -77,7 +82,7 @@ services:
       HOST: 0.0.0.0
       PORT: 5050
       PUBLIC_BASE_URL: http://localhost:5050
-      MONGO_URI: mongodb://mongodb:27017/?directConnection=true
+      MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017/?directConnection=true}
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       INFLUX_HOST: ${SIMULATOR_INFLUX_HOST:-host.docker.internal}

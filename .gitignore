@@ -60,3 +60,4 @@ mes/docker-compose.*.yml
 # Ad-hoc root test scripts
 /test_*.py
 scratch/
+.temp*/
