@@ -16,7 +16,7 @@ CMD ["set -e; \
         echo \"First-time setup: Initializing '$SITE_NAME' site...\"; \
         DB_NAME_HASH=$(python3 -c 'import hashlib, os; site_name = os.environ[\"SITE_NAME\"]; site_path = os.path.realpath(f\"/home/frappe/frappe-bench/sites/{site_name}\"); print(\"_\" + hashlib.sha1(site_path.encode(), usedforsecurity=False).hexdigest()[:16])'); \
         echo \"Cleaning up potential old database/user artifacts for $DB_NAME_HASH...\"; \
-        mysql -h $DB_HOST -u root -p$MYSQL_ROOT_PASSWORD -e \"DELETE FROM mysql.user WHERE User = '$DB_NAME_HASH'; DROP DATABASE IF EXISTS \\\`$DB_NAME_HASH\\\`; FLUSH PRIVILEGES;\" || true; \
+        mysql -h $DB_HOST -u root -p$MYSQL_ROOT_PASSWORD -e \"DELETE FROM mysql.user WHERE User = '$DB_NAME_HASH'; DROP DATABASE IF EXISTS \\\\`$DB_NAME_HASH\\\\`; FLUSH PRIVILEGES;\" || true; \
         echo \"Creating new site...\"; \
         bench new-site $SITE_NAME --db-name $DB_NAME_HASH --db-host $DB_HOST --db-root-password $MYSQL_ROOT_PASSWORD --admin-password $ADMIN_PASSWORD --no-mariadb-socket --force; \
         bench --site $SITE_NAME set-config db_host $DB_HOST; \
@@ -30,7 +30,7 @@ CMD ["set -e; \
         tar -xf /home/frappe/backups/20260305_133141-frontend-files.tar -C /home/frappe/frappe-bench/sites/$SITE_NAME/; \
         tar -xf /home/frappe/backups/20260305_133141-frontend-private-files.tar -C /home/frappe/frappe-bench/sites/$SITE_NAME/; \
         echo \"Fixing incompatible Scheduled Job Type frequency...\"; \
-        echo \"SET SQL_SAFE_UPDATES = 0; UPDATE \\\`tabScheduled Job Type\\\` SET frequency = 'Hourly' WHERE frequency = 'Hourly Maintenance'; UPDATE \\\`tabScheduled Job Type\\\` SET frequency = 'Daily' WHERE frequency = 'Daily Maintenance';\" | bench --site $SITE_NAME mariadb; \
+        echo \"SET SQL_SAFE_UPDATES = 0; UPDATE \\\\`tabScheduled Job Type\\\\` SET frequency = 'Hourly' WHERE frequency = 'Hourly Maintenance'; UPDATE \\\\`tabScheduled Job Type\\\\` SET frequency = 'Daily' WHERE frequency = 'Daily Maintenance';\" | bench --site $SITE_NAME mariadb; \
         echo \"Running migration to finalize setup...\"; \
         bench --site $SITE_NAME migrate; \
         echo \"==========================================\"; \
