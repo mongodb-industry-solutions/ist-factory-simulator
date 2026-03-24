@@ -1,0 +1,13 @@
+FROM frappe/erpnext:v15.17.4
+
+ENV BACKEND=localhost:8000
+ENV FRAPPE_SITE_NAME_HEADER=localhost
+ENV UPSTREAM_REAL_IP_ADDRESS=127.0.0.1
+ENV UPSTREAM_REAL_IP_HEADER=X-Forwarded-For
+ENV UPSTREAM_REAL_IP_RECURSIVE=off
+
+# We need to expose port 8080 as per Kanopy requirements
+EXPOSE 8080
+
+# Nginx config must be adjusted or it defaults to 8080 anyway
+CMD ["nginx-entrypoint.sh"]

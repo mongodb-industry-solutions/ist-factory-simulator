@@ -1,0 +1,351 @@
+---
+kind: pipeline
+type: kubernetes
+name: staging-erp
+
+trigger:
+  branch:
+    - staging
+  event:
+    - push
+  paths:
+    - erp/**
+    - .drone.yml
+    - environments/staging-erp.yaml
+
+steps:
+  # Build ERP Frontend
+  - name: publish-erp-frontend
+    image: plugins/kaniko-ecr
+    settings:
+      create_repository: true
+      registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
+      repo: industrysolutions/factory-simulator-erp-frontend
+      dockerfile: erp/Dockerfile.frontend
+      context: erp
+      tags:
+        - git-${DRONE_COMMIT_SHA:0:7}
+        - latest
+      access_key:
+        from_secret: ecr_access_key
+      secret_key:
+        from_secret: ecr_secret_key
+
+  # Build ERP Backend
+  - name: publish-erp-backend
+    image: plugins/kaniko-ecr
+    settings:
+      create_repository: true
+      registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
+      repo: industrysolutions/factory-simulator-erp-backend
+      dockerfile: erp/Dockerfile.backend
+      context: erp
+      tags:
+        - git-${DRONE_COMMIT_SHA:0:7}
+        - latest
+      access_key:
+        from_secret: ecr_access_key
+      secret_key:
+        from_secret: ecr_secret_key
+
+  # Build ERP Configurator
+  - name: publish-erp-configurator
+    image: plugins/kaniko-ecr
+    settings:
+      create_repository: true
+      registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
+      repo: industrysolutions/factory-simulator-erp-configurator
+      dockerfile: erp/Dockerfile.configurator
+      context: erp
+      tags:
+        - git-${DRONE_COMMIT_SHA:0:7}
+        - latest
+      access_key:
+        from_secret: ecr_access_key
+      secret_key:
+        from_secret: ecr_secret_key
+
+  # Deploy ERP to Staging
+  - name: deploy-erp-staging
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-erp
+      values_files: ["environments/staging-erp.yaml"]
+      values:
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-frontend"
+        - "image.tag=git-${DRONE_COMMIT_SHA:0:7}"
+        - "sidecarContainers[0].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:git-${DRONE_COMMIT_SHA:0:7}"
+        - "sidecarContainers[4].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-configurator:git-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.staging.corp.mongodb.com
+      kubernetes_token:
+        from_secret: staging_kubernetes_token
+
+---
+kind: pipeline
+type: kubernetes
+name: staging-mes
+
+trigger:
+  branch:
+    - staging
+  event:
+    - push
+  paths:
+    - mes/**
+    - .drone.yml
+    - environments/staging-mes.yaml
+    - environments/mes-internal-svc.yaml
+
+steps:
+  # Deploy internal MES service
+  - name: deploy-mes-internal-service
+    image: sinlead/drone-kubectl
+    settings:
+      kubernetes_server: https://api.staging.corp.mongodb.com
+      kubernetes_token:
+        from_secret: staging_kubernetes_token
+      namespace: industrysolutions
+    commands:
+      - kubectl apply -f environments/mes-internal-svc.yaml
+
+  # Build MES Configurator
+  - name: publish-mes-configurator
+    image: plugins/kaniko-ecr
+    settings:
+      create_repository: true
+      registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
+      repo: industrysolutions/factory-simulator-mes-configurator
+      dockerfile: mes/Dockerfile.configurator
+      context: mes
+      tags:
+        - git-${DRONE_COMMIT_SHA:0:7}
+        - latest
+      access_key:
+        from_secret: ecr_access_key
+      secret_key:
+        from_secret: ecr_secret_key
+
+  # Deploy MES to Staging
+  - name: deploy-mes-staging
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-mes
+      values_files: ["environments/staging-mes.yaml"]
+      values:
+        - "sidecarContainers[3].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-mes-configurator:git-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.staging.corp.mongodb.com
+      kubernetes_token:
+        from_secret: staging_kubernetes_token
+
+---
+kind: pipeline
+type: kubernetes
+name: staging-virtual-factory
+
+trigger:
+  branch:
+    - staging
+  event:
+    - push
+  paths:
+    - virtual-factory/**
+    - .drone.yml
+    - environments/staging-virtual-factory.yaml
+
+steps:
+  # Build Virtual Factory App
+  - name: publish-virtual-factory
+    image: plugins/kaniko-ecr
+    settings:
+      create_repository: true
+      registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
+      repo: industrysolutions/factory-simulator-virtual-factory
+      dockerfile: virtual-factory/Dockerfile
+      context: virtual-factory
+      tags:
+        - git-${DRONE_COMMIT_SHA:0:7}
+        - latest
+      access_key:
+        from_secret: ecr_access_key
+      secret_key:
+        from_secret: ecr_secret_key
+
+  # Deploy Virtual Factory to Staging
+  - name: deploy-virtual-factory-staging
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-virtual-factory
+      values_files: ["environments/staging-virtual-factory.yaml"]
+      values:
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory"
+        - "image.tag=git-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.staging.corp.mongodb.com
+      kubernetes_token:
+        from_secret: staging_kubernetes_token
+
+---
+kind: pipeline
+type: kubernetes
+name: production-erp
+
+trigger:
+  branch:
+    - main
+  event:
+    - push
+  paths:
+    - erp/**
+    - .drone.yml
+    - environments/production-erp.yaml
+
+steps:
+  # Retrieve image tags from staging using Drone AWS ECR plugin or AWS CLI
+  # Since Drone plugins generally pull source code or do distinct tasks, we can use an AWS CLI image to copy tags
+  - name: retag-erp-images-for-prod
+    image: amazon/aws-cli
+    environment:
+      AWS_ACCESS_KEY_ID:
+        from_secret: ecr_access_key
+      AWS_SECRET_ACCESS_KEY:
+        from_secret: ecr_secret_key
+      AWS_DEFAULT_REGION: us-east-1
+    commands:
+      # Find the digest of 'latest' which represents what is currently in staging, then tag it with the current commit
+      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
+      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-frontend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      
+      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-backend --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
+      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-backend --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+      
+      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
+      - aws ecr put-image --repository-name industrysolutions/factory-simulator-erp-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+
+  # Deploy ERP to Production
+  - name: deploy-erp-prod
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-erp-prod
+      values_files: ["environments/production-erp.yaml"]
+      values:
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-frontend"
+        - "image.tag=prod-${DRONE_COMMIT_SHA:0:7}"
+        - "sidecarContainers[0].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:prod-${DRONE_COMMIT_SHA:0:7}"
+        - "sidecarContainers[4].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-configurator:prod-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.prod.corp.mongodb.com
+      kubernetes_token:
+        from_secret: prod_kubernetes_token
+
+---
+kind: pipeline
+type: kubernetes
+name: production-mes
+
+trigger:
+  branch:
+    - main
+  event:
+    - push
+  paths:
+    - mes/**
+    - .drone.yml
+    - environments/production-mes.yaml
+    - environments/mes-internal-svc.yaml
+
+steps:
+  - name: deploy-mes-internal-service-prod
+    image: sinlead/drone-kubectl
+    settings:
+      kubernetes_server: https://api.prod.corp.mongodb.com
+      kubernetes_token:
+        from_secret: prod_kubernetes_token
+      namespace: industrysolutions
+    commands:
+      # Change the service name to prod internally using sed
+      - sed 's/name: factory-simulator-mes-internal/name: factory-simulator-mes-prod-internal/g' environments/mes-internal-svc.yaml | kubectl apply -f -
+
+  - name: retag-mes-images-for-prod
+    image: amazon/aws-cli
+    environment:
+      AWS_ACCESS_KEY_ID:
+        from_secret: ecr_access_key
+      AWS_SECRET_ACCESS_KEY:
+        from_secret: ecr_secret_key
+      AWS_DEFAULT_REGION: us-east-1
+    commands:
+      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
+      - aws ecr put-image --repository-name industrysolutions/factory-simulator-mes-configurator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+
+  - name: deploy-mes-prod
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-mes-prod
+      values_files: ["environments/production-mes.yaml"]
+      values:
+        - "sidecarContainers[3].image=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-mes-configurator:prod-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.prod.corp.mongodb.com
+      kubernetes_token:
+        from_secret: prod_kubernetes_token
+
+---
+kind: pipeline
+type: kubernetes
+name: production-virtual-factory
+
+trigger:
+  branch:
+    - main
+  event:
+    - push
+  paths:
+    - virtual-factory/**
+    - .drone.yml
+    - environments/production-virtual-factory.yaml
+
+steps:
+  - name: retag-virtual-factory-images-for-prod
+    image: amazon/aws-cli
+    environment:
+      AWS_ACCESS_KEY_ID:
+        from_secret: ecr_access_key
+      AWS_SECRET_ACCESS_KEY:
+        from_secret: ecr_secret_key
+      AWS_DEFAULT_REGION: us-east-1
+    commands:
+      - MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-ids imageTag=latest --query 'images[].imageManifest' --output text)
+      - aws ecr put-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest "$MANIFEST"
+
+  - name: deploy-virtual-factory-prod
+    image: public.ecr.aws/kanopy/drone-helm:v3
+    settings:
+      chart: mongodb/web-app
+      chart_version: 4.25.0
+      add_repos: [mongodb=https://10gen.github.io/helm-charts]
+      namespace: industrysolutions
+      release: factory-simulator-virtual-factory-prod
+      values_files: ["environments/production-virtual-factory.yaml"]
+      values:
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory"
+        - "image.tag=prod-${DRONE_COMMIT_SHA:0:7}"
+      api_server: https://api.prod.corp.mongodb.com
+      kubernetes_token:
+        from_secret: prod_kubernetes_token

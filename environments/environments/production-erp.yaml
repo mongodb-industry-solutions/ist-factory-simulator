@@ -1,0 +1,130 @@
+env:
+  NODE_ENV: production
+  APP_ENV: production
+  AWS_REGION: us-east-1
+  APP_NAME: factory-simulator-erp-prod
+
+  ERP_SITE_NAME: localhost
+  ERPNEXT_VERSION: v15.17.4
+
+envSecrets:
+  MYSQL_ROOT_PASSWORD: factory-simulator
+  ADMIN_PASSWORD: factory-simulator
+
+image:
+  repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-frontend
+  tag: latest
+
+ingress:
+  enabled: true
+  hosts:
+    - factory-simulator-erp.industrysolutions.prod.corp.mongodb.com
+
+mesh:
+  enabled: true
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+sidecarContainers:
+  - name: backend
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:latest
+    env:
+      - name: DB_HOST
+        value: localhost
+      - name: DB_PORT
+        value: "3306"
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+      - name: REDIS_CACHE
+        value: localhost:6379
+      - name: REDIS_QUEUE
+        value: localhost:6380
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: mariadb
+    image: mariadb:10.6
+    args:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --max-allowed-packet=512M
+    env:
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: redis-cache
+    image: redis:6.2-alpine
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: redis-queue
+    image: redis:6.2-alpine
+    args:
+      - --port
+      - "6380"
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: configurator
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-configurator:latest
+    env:
+      - name: DB_HOST
+        value: localhost
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+      - name: ADMIN_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: ADMIN_PASSWORD
+      - name: SITE_NAME
+        value: localhost
+      - name: REDIS_CACHE
+        value: localhost:6379
+      - name: REDIS_QUEUE
+        value: localhost:6380
+    resources:
+      limits:
+        cpu: 300m
+        memory: 512Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
