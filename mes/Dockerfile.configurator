@@ -41,4 +41,4 @@ CMD ["marker=\"/state/configured\"; \
         touch \"$marker\"; \
       fi; \
       echo \"Sleeping infinitely to keep container alive...\"; \
-      sleep infinity"]
+      exec sleep infinity"]

@@ -61,10 +61,7 @@ resources:
 sidecarContainers:
   - name: mosquitto
     image: eclipse-mosquitto:2
-    mesh:
-  enabled: true
-
-resources:
+    resources:
       limits:
         cpu: 200m
         memory: 256Mi

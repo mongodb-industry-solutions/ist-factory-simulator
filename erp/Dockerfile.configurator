@@ -40,4 +40,4 @@ CMD ["set -e; \
         echo \"Site '$SITE_NAME' already exists. Skipping initialization.\"; \
       fi; \
       echo \"Sleeping infinitely to keep container alive...\"; \
-      sleep infinity"]
+      exec sleep infinity"]

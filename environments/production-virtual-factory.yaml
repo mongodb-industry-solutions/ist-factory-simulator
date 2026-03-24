@@ -50,9 +50,6 @@ ingress:
 mesh:
   enabled: true
 
-mesh:
-  enabled: true
-
 resources:
   limits:
     cpu: 500m
