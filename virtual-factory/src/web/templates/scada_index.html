@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>SCADA Active Orders</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='scada.css') }}" />
+</head>
+<body>
+  <div class="page-header">
+    <div>
+      <h1>SCADA System</h1>
+      <p class="subtle">Select an active order to open its SCADA view.</p>
+    </div>
+  </div>
+
+  {% if active_orders %}
+    <div class="order-list">
+      {% for order in active_orders %}
+        <a class="order-card" href="{{ order.scada_path }}">
+          <strong>{{ order.order_id }}</strong>
+          {% if order.customer %}
+            <span>Customer: {{ order.customer }}</span>
+          {% endif %}
+          {% if order.sales_order %}
+            <span>Sales order: {{ order.sales_order }}</span>
+          {% endif %}
+          {% if order.created_at %}
+            <span>Created at: {{ order.created_at }}</span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No active orders are available right now.</p>
+    </div>
+  {% endif %}
+</body>
+</html>

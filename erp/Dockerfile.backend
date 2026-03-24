@@ -1,0 +1,8 @@
+FROM frappe/erpnext:v15.17.4
+
+ENV DB_HOST=localhost
+ENV DB_PORT=3306
+ENV REDIS_CACHE=localhost:6379
+ENV REDIS_QUEUE=localhost:6380
+
+EXPOSE 8000

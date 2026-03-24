@@ -1,0 +1,126 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Leafy Factory</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='prototype.css') }}?v=leafy-3" />
+</head>
+<body>
+  <h1>Leafy Factory</h1>
+
+  <div id="currentOrderInfo" class="current-order hidden">
+    <strong>Current Order:</strong> <span id="currentOrderId"></span> |
+    <strong>SCADA:</strong> <a id="currentScadaUrl" href="#" target="_blank"></a> |
+    <button class="btn-danger stop" onclick="stopCurrentOrder()">Stop Simulator</button>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <div class="section">
+        <h2>Start Simulator</h2>
+        <div class="inline-form">
+          <label>Product:</label>
+          <select id="product_id">
+            <option value="1">EV-PM-4C-S (4-Cell Series)</option>
+            <option value="2">EV-PM-4C-P (4-Cell Parallel)</option>
+          </select>
+          <label>Quantity:</label>
+          <input type="number" id="quantity" value="10" min="1" max="100" />
+        </div>
+
+        <div class="highlight-box">
+          <strong>Customer Info (for ERP Sales Order)</strong><br /><br />
+          <label>Customer:</label>
+          <input type="text" id="customer" value="H Motors" placeholder="Customer name" /><br />
+          <label>Customer PO:</label>
+          <input type="text" id="customer_po" value="" placeholder="PO number (optional)" /><br />
+          <label>Delivery Date:</label>
+          <input type="date" id="delivery_date" value="" />
+        </div>
+
+        <button class="btn-primary start top-gap" onclick="createOrder()">Start Simulator</button>
+        <div class="output" id="createOutput"></div>
+      </div>
+
+      <div class="section">
+        <h2>Laser Welding Predictive Maintenance</h2>
+        <p>Set thresholds and simulate sensor values using sliders:</p>
+
+        <div class="slider-container">
+          <div class="slider-row">
+            <span class="slider-label">Temp Threshold:</span>
+            <input type="number" id="tempThreshold" class="threshold-input" value="80" min="0" max="200" /> C
+            <button class="btn-primary" onclick="setThresholds()">Set Thresholds</button>
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Vibration Threshold:</span>
+            <input type="number" id="vibrationThreshold" class="threshold-input" value="50" min="0" max="100" /> mm/s
+          </div>
+        </div>
+
+        <div class="slider-container">
+          <div class="slider-row">
+            <span class="slider-label">Temperature:</span>
+            <input type="range" id="tempSlider" min="0" max="200" value="50" oninput="updateSliderValue('temp')" />
+            <span class="slider-value" id="tempValue">50</span> C
+            <span id="tempStatus" class="status-indicator status-ok"></span>
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Vibration:</span>
+            <input type="range" id="vibrationSlider" min="0" max="100" value="25" oninput="updateSliderValue('vibration')" />
+            <span class="slider-value" id="vibrationValue">25</span> mm/s
+            <span id="vibrationStatus" class="status-indicator status-ok"></span>
+          </div>
+        </div>
+
+        <div class="output" id="metricsOutput"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="section right-stack-card">
+        <h2>Alerts</h2>
+        <button class="btn-default" onclick="loadAlerts()">Refresh Alerts</button>
+        <div id="alertsList"></div>
+      </div>
+
+      <div class="section right-stack-card">
+        <h2>Machine Events</h2>
+        <select id="station_name">
+          <option value="">All Stations</option>
+          <option value="Cell Screening">Cell Screening</option>
+          <option value="Tab Processing">Tab Processing</option>
+          <option value="Z-Fold Stacking">Z-Fold Stacking</option>
+          <option value="Module Pre-Assembly">Module Pre-Assembly</option>
+          <option value="Laser Tab Welding" selected>Laser Tab Welding</option>
+          <option value="Ultrasonic Busbar Welding">Ultrasonic Busbar Welding</option>
+          <option value="TIM Dispensing & Cooling Plate Assembly">TIM/Cooling Plate</option>
+          <option value="Pouch / Pack Sealing">Pack Sealing</option>
+          <option value="Helium Leak Test">Helium Leak Test</option>
+          <option value="Pack EOL Test">Pack EOL Test</option>
+        </select>
+        <button class="btn-default" onclick="loadMachineEvents()">Load Events</button>
+        <div class="output" id="eventsOutput"></div>
+      </div>
+
+      <div class="section right-stack-card">
+        <div class="section-header">
+          <h2>Recent Production Units</h2>
+          <button class="btn-default" onclick="loadProductionUnits()">Refresh Units</button>
+        </div>
+        <div id="productionUnitsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <h2>All Active Orders</h2>
+      <button class="btn-default" onclick="listOrders()">Refresh List</button>
+    </div>
+    <div id="ordersList"></div>
+  </div>
+
+  <script src="{{ request.url_for('static', path='prototype.js') }}?v=leafy-3"></script>
+</body>
+</html>

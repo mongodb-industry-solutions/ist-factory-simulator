@@ -1,0 +1,65 @@
+env:
+  NODE_ENV: staging
+  APP_ENV: staging
+  AWS_REGION: us-east-1
+  APP_NAME: factory-simulator-virtual-factory
+
+  HOST: 0.0.0.0
+  PORT: "8080"
+  PUBLIC_BASE_URL: https://factory-simulator-virtual-factory.industrysolutions.staging.corp.mongodb.com
+  ENABLE_BACKGROUND_WORKERS: "true"
+
+  MQTT_HOST: localhost
+  MQTT_PORT: "1883"
+  MQTT_ROOT: factory/ev-line
+  MQTT_QOS: "1"
+  MQTT_RETAIN: "false"
+
+  MONGO_DB: factory_sim
+  MONGO_EVENTS_COLLECTION: machine_events
+
+  INFLUX_HOST: factory-simulator-mes-internal
+  INFLUX_PORT: "8086"
+  INFLUXDB_DB: smart_factory
+
+  LIBRE_PG_HOST: factory-simulator-mes-internal
+  LIBRE_PG_PORT: "5432"
+  LIBRE_PG_DB: smartfactory
+  LIBRE_PG_USER: postgres
+
+  MES_POLL_INTERVAL: "10"
+  FACTORY_SITE: Site
+  FACTORY_AREA: Area
+  FACTORY_LINE: Line
+
+  ERPNEXT_URL: http://factory-simulator-erp:8080
+
+envSecrets:
+  MONGO_URI: factory-simulator
+  LIBRE_PG_PASS: factory-simulator
+
+image:
+  repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory
+  tag: latest
+
+mesh:
+  enabled: true
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 256Mi
+
+sidecarContainers:
+  - name: mosquitto
+    image: eclipse-mosquitto:2
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi

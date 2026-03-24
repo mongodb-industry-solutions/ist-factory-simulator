@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "fileName": "20260305T165406Z.meta",
+    "size": 790
+  },
+  "limited": false,
+  "files": [
+    {
+      "database": "smart_factory",
+      "policy": "autogen",
+      "shardID": 3,
+      "fileName": "20260305T165406Z.s3.tar.gz",
+      "size": 21504,
+      "lastModified": 0
+    },
+    {
+      "database": "smart_factory",
+      "policy": "autogen",
+      "shardID": 25,
+      "fileName": "20260305T165406Z.s25.tar.gz",
+      "size": 153088,
+      "lastModified": 0
+    },
+    {
+      "database": "smart_factory",
+      "policy": "autogen",
+      "shardID": 34,
+      "fileName": "20260305T165406Z.s34.tar.gz",
+      "size": 81408,
+      "lastModified": 0
+    },
+    {
+      "database": "smart_factory",
+      "policy": "autogen",
+      "shardID": 42,
+      "fileName": "20260305T165406Z.s42.tar.gz",
+      "size": 6656,
+      "lastModified": 0
+    },
+    {
+      "database": "smart_factory",
+      "policy": "autogen",
+      "shardID": 50,
+      "fileName": "20260305T165406Z.s50.tar.gz",
+      "size": 20992,
+      "lastModified": 0
+    }
+  ]
+}

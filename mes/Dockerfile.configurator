@@ -1,0 +1,44 @@
+FROM influxdb:1.8
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update >/dev/null && \
+    apt-get install -y --no-install-recommends postgresql-client >/dev/null && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY backups/postgres/libre_postgres_backup.sql /seed/libre_postgres_backup.sql
+COPY backups/influx /seed/libre_influx_backup
+RUN mkdir -p /state
+
+ENTRYPOINT ["/bin/sh", "-ec"]
+CMD ["marker=\"/state/configured\"; \
+      if [ -f \"$marker\" ]; then \
+        echo \"MES seed already restored, skipping.\"; \
+      else \
+        until pg_isready -h postgres -U \"$POSTGRES_USER\" -d postgres >/dev/null 2>&1; do \
+          sleep 2; \
+        done; \
+        dropdb -h postgres -U \"$POSTGRES_USER\" --if-exists \"$POSTGRES_DB\" || true; \
+        createdb -h postgres -U \"$POSTGRES_USER\" \"$POSTGRES_DB\"; \
+        psql -h postgres -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
+        rm -rf /var/lib/influxdb/meta/* /var/lib/influxdb/data/* /var/lib/influxdb/wal/*; \
+        influxd >/tmp/influx-bootstrap.log 2>&1 & \
+        influx_pid=\"$!\"; \
+        until influx -host localhost -execute 'SHOW DATABASES' >/dev/null 2>&1; do \
+          sleep 2; \
+        done; \
+        restore_attempt=0; \
+        until influxd restore -portable -host localhost:8088 -db \"$INFLUXDB_DB\" /seed/libre_influx_backup; do \
+          restore_attempt=\"$((restore_attempt + 1))\"; \
+          if [ \"$restore_attempt\" -ge 5 ]; then \
+            cat /tmp/influx-bootstrap.log; \
+            exit 1; \
+          fi; \
+          sleep 2; \
+        done; \
+        kill \"$influx_pid\" >/dev/null 2>&1 || true; \
+        wait \"$influx_pid\" >/dev/null 2>&1 || true; \
+        touch \"$marker\"; \
+      fi; \
+      echo \"Sleeping infinitely to keep container alive...\"; \
+      sleep infinity"]

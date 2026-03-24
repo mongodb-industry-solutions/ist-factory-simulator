@@ -1,0 +1,99 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    profiles: ["local"]
+    restart: unless-stopped
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --bind_ip_all
+      - --port
+      - "27017"
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mongosh --quiet mongodb://127.0.0.1:27017/admin --eval "quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  mongodb-rs-init:
+    image: mongo:8.0
+    profiles: ["local"]
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        until mongosh mongodb://mongodb:27017/admin --quiet --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)' >/dev/null 2>&1; do
+          sleep 1
+        done
+        mongosh mongodb://mongodb:27017/admin --quiet --eval '
+          try {
+            rs.status();
+            print("Replica set already initialized.");
+          } catch (err) {
+            rs.initiate({
+              _id: "rs0",
+              members: [{ _id: 0, host: "mongodb:27017" }]
+            });
+            print("Replica set initialized.");
+          }
+        '
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  simulator:
+    build:
+      context: .
+    profiles: ["local", "atlas"]
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+        required: false
+      mongodb-rs-init:
+        condition: service_completed_successfully
+        required: false
+      mosquitto:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 5050
+      PUBLIC_BASE_URL: http://localhost:5050
+      MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017/?directConnection=true}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      INFLUX_HOST: ${SIMULATOR_INFLUX_HOST:-host.docker.internal}
+      LIBRE_PG_HOST: ${SIMULATOR_LIBRE_PG_HOST:-host.docker.internal}
+      ERPNEXT_URL: ${SIMULATOR_ERPNEXT_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:5050:5050"
+
+volumes:
+  mongodb_data:
+  mosquitto_data:
+  mosquitto_log:

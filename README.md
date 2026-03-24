@@ -4,27 +4,30 @@ A complete Industry 4.0 factory simulator implementing ISA-95 architecture with 
 
 ## Architecture Overview
 
-![Architecture Diagram](Architecture.png)
+![Architecture Diagram](./assets/architecture.png)
 
 ## Features
 
 ### ISA-95 Compliance
-- **Level 4**: ERP integration ready 
-- **Level 3**: MES integration 
+
+- **Level 4**: ERP integration ready
+- **Level 3**: MES integration
 - **Level 2**: SCADA system with real-time control
 - **Level 1**: Simulated production equipment
 
 ### Unified Namespace (UNS)
+
 - Complete genealogy tracking (cell → module → order)
 - Event-driven architecture via MQTT
 - Real-time data aggregation
-- Full traceability 
+- Full traceability
 
 ### Production Process
 
-![Process Overview](Process%20Overview.png)
+![Process Overview](./assets/process-overview.png)
 
 Simulates EV battery module assembly:
+
 1. **Cell Screening** - Test voltage and internal resistance
 2. **Tab Processing** - Prepare cell tabs
 3. **Z-Fold Stacking** - Assemble 4 cells
@@ -36,139 +39,117 @@ Simulates EV battery module assembly:
 9. **Helium Leak Test** - Seal integrity
 10. **Pack EOL Test** - Final electrical validation
 
-
 ## Prerequisites
 
-- Python 3.9+
-- MongoDB 
-- Mosquitto MQTT Broker
-- Docker & Docker Compose (for Libre MES)
+- Docker Desktop or Docker Engine with `docker compose`
+- GNU Make
 - macOS or Linux
-
-## Installation
-
-### 1. Clone Repository
-```bash
-git clone https://github.com/yourusername/factory-simulators.git
-cd factory-simulators
-```
-
-### 2. Install Dependencies
-
-**System packages:**
-```bash
-# macOS
-brew install mongodb-community mosquitto
-
-# Start services
-brew services start mongodb-community
-brew services start mosquitto
-```
-
-**Python packages:**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 3. Configure Environment
-
-Create `.env` file:
-```bash
-cp .env.example .env
-```
-
-Edit `.env` with your settings:
-```bash
-# MQTT Configuration
-MQTT_HOST=localhost
-MQTT_PORT=1883
-
-# MongoDB Configuration
-MONGO_URI=mongodb://localhost:27017/
-MONGO_DB=factory_sim
-
-# InfluxDB Configuration (Libre MES)
-INFLUX_HOST=localhost
-INFLUX_PORT=8086
-INFLUXDB_DB=smart_factory
-INFLUXDB_USER=(get from Libre MES documentation)
-INFLUXDB_USER_PASSWORD=(get from Libre MES documentation)
-
-# Libre MES Postgres
-LIBRE_PG_HOST=localhost
-LIBRE_PG_PORT=5432
-LIBRE_PG_USER=(get from Libre MES documentation)
-LIBRE_PG_PASS=(get from Libre MES documentation)
-
-# Factory Configuration
-FACTORY_SITE=Site
-FACTORY_AREA=Area
-FACTORY_LINE=Line
-```
-
-### 4. Start Libre MES
-
-```bash
-cd libre
-docker-compose up -d
-```
-
-Access Libre at http://localhost:3000 (Grafana)
 
 ## Quick Start
 
+### 1. Clone the Repository
 
-### 1. Start All Services
 ```bash
-./run_all.sh
+git clone https://github.com/mongodb-industry-solutions/ist-factory-simulator.git
+cd ist-factory-simulator
 ```
 
-This starts:
-- MongoDB (if not running)
-- SCADA containers (each order gets its own SCADA UI on a dynamic port, e.g. http://localhost:5100, 5101, ...)
-- MQTT → MongoDB consumer
-- MQTT → InfluxDB bridge
-- MES → MQTT bridge
-- Production units aggregator
+### 2. Create Local `.env` Files
 
-### 2. Create Production Order
+```bash
+cp erp/.env.example erp/.env
+cp mes/.env.example mes/.env
+cp virtual-factory/.env.example virtual-factory/.env
+```
 
-You can create and manage orders using the Test External App:
-- Go to http://localhost:8000
-- Fill in Product ID (`1` for EV-PM-4C-S, `2` for EV-PM-4C-P) and Quantity
-- Click **Start Production**
+### 3. Update the Generated `.env` Files
 
-Or, you can still create orders in Libre MES (http://localhost:3000) as before.
+Before starting the stacks for real, edit these files and replace the placeholder password values:
 
-### 3. Run Production
+- `erp/.env`
+- `mes/.env`
 
-1. Open the SCADA UI for your order (see the port in the Test App, e.g. http://localhost:5100)
-2. Click **Start** button
-3. Watch batches complete automatically in MES
-4. Order auto-completes when target quantity is reached. You can also stop the order manually from the Test App.
+You can also review `virtual-factory/.env` if you need to override hostnames, ports, or later add ERP API keys.
 
-**Note:** Each SCADA instance runs on a dynamic port (5100+), not always 5003.
+### 4. Start Everything
 
-### 4. View Results
+```bash
+make start
+```
+
+`make start` starts the ERPNext demo, the MES stack, and the virtual factory from the repository root.
+
+The first startup can take a few minutes because the ERP and MES stacks restore seeded data on first boot.
+
+### 5. Open the Local Apps
+
+- Virtual Factory home: `http://localhost:5050`
+- Virtual Factory prototype UI: `http://localhost:5050/prototype`
+- Virtual Factory API docs: `http://localhost:5050/docs`
+- SCADA index: `http://localhost:5050/scada`
+- MES Grafana: `http://localhost:3000`
+- ERPNext: `http://localhost:8080`
+
+Use the credentials you set in the generated env files:
+
+- ERPNext: `Administrator` / value of `ADMIN_PASSWORD` in `erp/.env`
+- Grafana: value of `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` in `mes/.env`
+
+### 6. Create and Run an Order
+
+1. Open `http://localhost:5050/prototype`.
+2. Create an order with product `1` (`EV-PM-4C-S`) or `2` (`EV-PM-4C-P`).
+3. Open the returned `scada_url`, or browse to `http://localhost:5050/scada`.
+4. Start the order from the SCADA page and watch production data flow into MES and MongoDB.
+
+Orders now run in-process inside the virtual factory service. Each order gets its own route under `http://localhost:5050/scada/<order_id>` instead of a dedicated container and dynamic port.
+
+### 7. Stop or Reset the Stack
+
+```bash
+make down
+```
+
+Stops all three stacks and keeps their data volumes.
+
+```bash
+make clear
+```
+
+Stops all three stacks and removes their Compose volumes for a clean reset.
+
+## Make Targets
+
+- `make start`: start ERP, MES, and virtual factory
+- `make down`: stop all three stacks and keep their data
+- `make clear`: stop all three stacks and remove their Compose volumes
+- `make up-erp` or `make up erp`: start only ERP
+- `make up-mes` or `make up mes`: start only MES
+- `make up-virtual-factory` or `make up virtual-factory`: start only virtual factory
+
+Per-stack `down-*` and `clear-*` targets are also available in the root `Makefile`.
+
+If you start only `virtual-factory`, it expects ERP on `http://localhost:8080` and MES on `localhost:5432` and `localhost:8086` unless you override those values in `virtual-factory/.env`.
+
+## View Results
 
 **Grafana Dashboards:**
+
 - http://localhost:3000 - OEE, performance, quality
 
 **MongoDB (Traceability):**
+
 ```bash
 mongosh factory_sim
 db.production_units.find().pretty()
 ```
-
-
 
 ## Data Model
 
 ### MongoDB Collections
 
 **`production_units`** - Unified Namespace (UNS)
+
 ```json
 {
   "_id": "ObjectId",
@@ -202,6 +183,7 @@ db.production_units.find().pretty()
 ```
 
 **`machine_events`** - Raw event log
+
 ```json
 {
   "event_id": "uuid",
@@ -213,50 +195,29 @@ db.production_units.find().pretty()
 }
 ```
 
-## ERPNext Setup
+## ERP Integration
 
-### Prerequisites
-- ERPNext v14+ running (Docker or native install)
-- API access enabled for your user
+The repository already includes a local ERPNext demo stack, so you do not need a separate ERP install for local use.
 
-### 1. Generate API Keys in ERPNext
-1. Go to **Settings → User**
-2. Select your user
-3. Scroll to **API Access** section
-4. Click **Generate Keys**
-5. Copy the **API Key** and **API Secret**
+If `ERPNEXT_API_KEY` and `ERPNEXT_API_SECRET` are empty in `virtual-factory/.env`, the simulator still runs and falls back to mock sales orders. That is enough for a brand new clone and for exercising the full factory flow locally.
 
-### 2. Configure Factory Simulator
-Add credentials to `.env`:
+To create real Sales Orders in the local ERPNext demo:
+
+1. Start ERP with `make up-erp` or `make start`.
+2. Log in at `http://localhost:8080`.
+3. Generate API keys in **Settings -> User -> API Access**.
+4. Add the keys to `virtual-factory/.env`:
+
 ```bash
 ERPNEXT_URL=http://localhost:8080
 ERPNEXT_API_KEY=your_api_key_here
 ERPNEXT_API_SECRET=your_api_secret_here
 ```
 
-### 3. Required ERPNext Setup
-Ensure the following exist in ERPNext:
+5. Restart the simulator:
 
-**Company:**
-- Name: `EV Battery Maker`
-
-**Items:**
-- `EV-PM-4C-S` - EV Battery Module 4-Cell Series
-- `EV-PM-4C-P` - EV Battery Module 4-Cell Parallel
-
-**Warehouse:**
-- `Stores - EV`
-
-**Price List:**
-- `Standard Selling`
-
-**Customer (at least one):**
-- `H Motors` (or any customer name)
-
-### 4. Test ERPNext Connection
 ```bash
-curl -X GET "http://localhost:8080/api/resource/Customer?limit_page_length=1" \
-  -H "Authorization: token YOUR_API_KEY:YOUR_API_SECRET"
+make down-virtual-factory && make up-virtual-factory
 ```
 
 ## API Reference
@@ -266,7 +227,8 @@ Base URL: `http://localhost:5050`
 ### Order Management
 
 #### Create Order
-Creates a new production order, launches SCADA container, and creates ERPNext Sales Order.
+
+Creates a new production order, starts an in-process runtime for it, and creates an ERP sales order when API credentials are configured.
 
 ```http
 POST /api/orders/create
@@ -282,21 +244,23 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "order_id": "ORD-20260227123456",
   "mes_order_id": "123456",
   "sales_order": "SAL-ORD-2026-00002",
   "customer": "H Motors",
-  "scada_url": "http://localhost:5100",
-  "container_id": "abc123def456",
-  "port": 5100,
+  "scada_url": "http://localhost:5050/scada/ORD-20260227123456",
+  "container_id": "runtime-ORD-20260227123456",
+  "port": 5050,
   "status": "running"
 }
 ```
 
 #### Stop Order
-Stops production and removes the SCADA container.
+
+Stops production and shuts down the in-process runtime for that order.
 
 ```http
 POST /api/orders/stop
@@ -308,6 +272,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "order_id": "ORD-20260227123456",
@@ -316,11 +281,13 @@ Content-Type: application/json
 ```
 
 #### List Active Orders
+
 ```http
 GET /api/orders
 ```
 
 **Response:**
+
 ```json
 {
   "active_orders": [
@@ -329,8 +296,8 @@ GET /api/orders
       "mes_order_id": "123456",
       "product_id": "1",
       "quantity": 10,
-      "port": 5100,
-      "container_id": "abc123def456",
+      "port": 5050,
+      "container_id": "runtime-ORD-20260227123456",
       "status": "running",
       "sales_order": "SAL-ORD-2026-00002",
       "customer": "H Motors"
@@ -340,21 +307,26 @@ GET /api/orders
 ```
 
 #### Get Order Details
+
 ```http
 GET /api/orders/{order_id}
 ```
 
 #### Get System Status
+
 ```http
 GET /api/status
 ```
 
 **Response:**
+
 ```json
 {
   "active_containers": 2,
-  "available_ports": 98,
-  "port_range": "5100-5200"
+  "available_ports": null,
+  "port_range": "single-service",
+  "docker_connected": false,
+  "service_mode": "in_process"
 }
 ```
 
@@ -363,6 +335,7 @@ GET /api/status
 ### Predictive Maintenance (Laser Welding)
 
 #### Set Thresholds
+
 Set temperature and vibration alert thresholds for an order.
 
 ```http
@@ -377,6 +350,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
@@ -387,11 +361,13 @@ Content-Type: application/json
 ```
 
 #### Get Thresholds
+
 ```http
 GET /api/machines/laser-welding/thresholds?order_id=ORD-20260227123456
 ```
 
 #### Send Metrics (Simulate Sensor Values)
+
 Sends current sensor values. Generates alert if value exceeds threshold.
 
 ```http
@@ -406,12 +382,13 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "status": "ok",
   "alerts_generated": ["temperature"],
-  "temperature": {"value": 95, "threshold": 80, "exceeded": true},
-  "vibration": {"value": 45, "threshold": 50, "exceeded": false}
+  "temperature": { "value": 95, "threshold": 80, "exceeded": true },
+  "vibration": { "value": 45, "threshold": 50, "exceeded": false }
 }
 ```
 
@@ -420,11 +397,13 @@ Content-Type: application/json
 ### Machine Events & Alerts
 
 #### Get Machine Events
+
 ```http
 GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Welding&limit=50
 ```
 
 **Response:**
+
 ```json
 {
   "count": 10,
@@ -434,7 +413,7 @@ GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Weldi
       "station": "Laser Tab Welding",
       "batch_id": 1,
       "order_id": "ORD-20260227123456",
-      "metrics": {"laser_power_w": 800, "weld_ok": true},
+      "metrics": { "laser_power_w": 800, "weld_ok": true },
       "ts": "2026-02-27T12:00:00Z"
     }
   ]
@@ -442,11 +421,13 @@ GET /api/machines/events?order_id=ORD-20260227123456&station=Laser%20Tab%20Weldi
 ```
 
 #### Get Alerts
+
 ```http
 GET /api/alerts?order_id=ORD-20260227123456
 ```
 
 **Response:**
+
 ```json
 {
   "count": 2,
@@ -467,65 +448,44 @@ GET /api/alerts?order_id=ORD-20260227123456
 ---
 
 ### Multi-User Support
+
 All APIs are scoped by `order_id`, allowing multiple external apps to run simultaneously without interference. Each user creates their own order and all subsequent API calls include their `order_id`.
 
-### Test External App
-A web-based UI is available at http://localhost:8000 to test all API endpoints:
-- Start/Stop simulators with customer info
+### Prototype UI
+
+A built-in web UI is available at `http://localhost:5050/prototype` to:
+
+- Create and stop orders
+- Open the SCADA page for a running order
 - Set predictive maintenance thresholds
 - Simulate sensor values with sliders
-- View alerts and machine events
-
-Run on different ports for multi-user testing:
-```bash
-python test_external_app.py 8000  # User 1
-python test_external_app.py 8001  # User 2
-```
+- View alerts, machine events, and active orders
 
 ## Configuration
 
 ### Cycle Times
-Edit `app.py` to adjust station cycle times:
-```python
-CYCLE_TIME_MIN = 1  # seconds between batches
-```
+
+Default station cycle times are defined in `virtual-factory/src/simulation/line_state.py` under `DEFAULT_CYCLE_TIMES_MS`.
 
 ### Product Configuration
+
 Products are configured in Libre MES (Postgres):
+
 - Product ID `1`: EV-PM-4C-S (4-cell series)
 - Product ID `2`: EV-PM-4C-P (4-cell parallel)
 
 ## Troubleshooting
 
-**MongoDB not starting:**
-```bash
-brew services restart mongodb-community
-```
-
-**MQTT connection failed:**
-```bash
-brew services restart mosquitto
-```
-
-**View logs:**
-```bash
-tail -f logs/*.log
-```
-
-**Clear MongoDB data:**
-```bash
-mongosh factory_sim --eval "db.production_units.deleteMany({}); db.machine_events.deleteMany({});"
-```
+- The first startup is slower than normal because the ERP and MES stacks restore seeded data before they are ready.
+- For a clean local reset, run `make clear` and then `make start`.
+- Service-specific setup and troubleshooting details live in `erp/README.md`, `mes/README.md`, and `virtual-factory/README.md`.
 
 ## Roadmap
-
-
 
 ## License
 
 MIT License - see LICENSE file
 
-
 ## Contact
 
-For questions or support, reach out to humza.akhtar@mongodb.com 
+For questions or support, reach out to humza.akhtar@mongodb.com

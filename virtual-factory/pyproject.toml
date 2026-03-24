@@ -1,0 +1,30 @@
+[project]
+name = "virtual-factory"
+version = "0.1.0"
+description = "Refactored virtual factory simulator service"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "jinja2",
+  "python-dotenv",
+  "paho-mqtt",
+  "pymongo",
+  "psycopg2-binary",
+  "requests",
+  "influxdb-client>=1.50.0",
+]
+
+[dependency-groups]
+dev = [
+  "httpx",
+  "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

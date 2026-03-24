@@ -1,0 +1,135 @@
+env:
+  NODE_ENV: production
+  APP_ENV: production
+  AWS_REGION: us-east-1
+  APP_NAME: factory-simulator-mes-prod
+
+  GF_SERVER_HTTP_PORT: "8080"
+  POSTGRES_USER: postgres
+  POSTGRES_DB: smartfactory
+  INFLUXDB_DB: smart_factory
+  INFLUXDB_USER: admin
+  GRAFANA_ADMIN_USER: admin
+  PGRST_DB_ANON_ROLE: web_anon
+
+envSecrets:
+  POSTGRES_PASSWORD: factory-simulator
+  INFLUXDB_USER_PASSWORD: factory-simulator
+  GRAFANA_ADMIN_PASSWORD: factory-simulator
+
+image:
+  repository: spruiktec/libre-grafana
+  tag: latest
+
+ingress:
+  enabled: true
+  hosts:
+    - factory-simulator-mes.industrysolutions.prod.corp.mongodb.com
+
+mesh:
+  enabled: true
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+sidecarContainers:
+  - name: postgres
+    image: spruiktec/libre-postgres
+    env:
+      - name: POSTGRES_USER
+        value: postgres
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: POSTGRES_DB
+        value: postgres
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: influx
+    image: influxdb:1.8
+    env:
+      - name: INFLUXDB_DB
+        value: smart_factory
+      - name: INFLUXDB_USER
+        value: admin
+      - name: INFLUXDB_USER_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: INFLUXDB_USER_PASSWORD
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: postrest
+    image: postgrest/postgrest:v12.2.12
+    env:
+      - name: PGRST_DB_URI
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: PGRST_DB_URI
+      - name: PGRST_DB_SCHEMA
+        value: public
+      - name: PGRST_DB_ANON_ROLE
+        value: web_anon
+      - name: PGRST_SERVER_PORT
+        value: "3000"
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: configurator
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-mes-configurator:latest
+    env:
+      - name: POSTGRES_USER
+        value: postgres
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: POSTGRES_DB
+        value: smartfactory
+      - name: PGPASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: INFLUXDB_DB
+        value: smart_factory
+      - name: INFLUXDB_USER
+        value: admin
+      - name: INFLUXDB_USER_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: INFLUXDB_USER_PASSWORD
+    resources:
+      limits:
+        cpu: 300m
+        memory: 512Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
