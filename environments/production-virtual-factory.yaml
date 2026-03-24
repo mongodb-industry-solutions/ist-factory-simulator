@@ -2,11 +2,11 @@ env:
   NODE_ENV: production
   APP_ENV: production
   AWS_REGION: us-east-1
-  APP_NAME: factory-simulator-virtual-factory-prod
+  APP_NAME: factory-simulator-prod
 
   HOST: 0.0.0.0
   PORT: "8080"
-  PUBLIC_BASE_URL: https://factory-simulator-virtual-factory.industrysolutions.prod.corp.mongodb.com
+  PUBLIC_BASE_URL: https://factory-simulator.industrysolutions.prod.corp.mongodb.com
   ENABLE_BACKGROUND_WORKERS: "true"
 
   MQTT_HOST: localhost
@@ -39,8 +39,16 @@ envSecrets:
   LIBRE_PG_PASS: factory-simulator
 
 image:
-  repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory
+  repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator
   tag: latest
+
+ingress:
+  enabled: true
+  hosts:
+    - factory-simulator.industrysolutions.prod.corp.mongodb.com
+
+mesh:
+  enabled: true
 
 mesh:
   enabled: true

@@ -167,7 +167,7 @@ steps:
     settings:
       create_repository: true
       registry: 795250896452.dkr.ecr.us-east-1.amazonaws.com
-      repo: industrysolutions/factory-simulator-virtual-factory
+      repo: industrysolutions/factory-simulator
       dockerfile: virtual-factory/Dockerfile
       context: virtual-factory
       tags:
@@ -186,10 +186,10 @@ steps:
       chart_version: 4.25.0
       add_repos: [mongodb=https://10gen.github.io/helm-charts]
       namespace: industrysolutions
-      release: factory-simulator-virtual-factory
+      release: factory-simulator
       values_files: ["environments/staging-virtual-factory.yaml"]
       values:
-        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory"
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator"
         - "image.tag=git-${DRONE_COMMIT_SHA:0:7}"
       api_server: https://api.staging.corp.mongodb.com
       kubernetes_token:
@@ -331,8 +331,8 @@ steps:
         from_secret: ecr_secret_key
       AWS_DEFAULT_REGION: us-east-1
     commands:
-      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
-      - "aws ecr put-image --repository-name industrysolutions/factory-simulator-virtual-factory --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
+      - "MANIFEST=$(aws ecr batch-get-image --repository-name industrysolutions/factory-simulator --image-ids imageTag=latest --query 'images[].imageManifest' --output text)"
+      - "aws ecr put-image --repository-name industrysolutions/factory-simulator --image-tag prod-${DRONE_COMMIT_SHA:0:7} --image-manifest \"$MANIFEST\""
 
   - name: deploy-virtual-factory-prod
     image: public.ecr.aws/kanopy/drone-helm:v3
@@ -341,10 +341,10 @@ steps:
       chart_version: 4.25.0
       add_repos: [mongodb=https://10gen.github.io/helm-charts]
       namespace: industrysolutions
-      release: factory-simulator-virtual-factory-prod
+      release: factory-simulator-prod
       values_files: ["environments/production-virtual-factory.yaml"]
       values:
-        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-virtual-factory"
+        - "image.repository=795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator"
         - "image.tag=prod-${DRONE_COMMIT_SHA:0:7}"
       api_server: https://api.prod.corp.mongodb.com
       kubernetes_token:
