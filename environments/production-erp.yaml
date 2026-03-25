@@ -37,7 +37,7 @@ sidecarContainers:
     image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:latest
     env:
       - name: DB_HOST
-        value: localhost
+        value: 127.0.0.1
       - name: DB_PORT
         value: "3306"
       - name: MYSQL_ROOT_PASSWORD
@@ -46,9 +46,9 @@ sidecarContainers:
             name: factory-simulator
             key: MYSQL_ROOT_PASSWORD
       - name: REDIS_CACHE
-        value: localhost:6379
+        value: 127.0.0.1:6379
       - name: REDIS_QUEUE
-        value: localhost:6380
+        value: 127.0.0.1:6380
     resources:
       limits:
         cpu: 500m
@@ -105,7 +105,7 @@ sidecarContainers:
     image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-configurator:latest
     env:
       - name: DB_HOST
-        value: localhost
+        value: 127.0.0.1
       - name: MYSQL_ROOT_PASSWORD
         valueFrom:
           secretKeyRef:
@@ -119,9 +119,9 @@ sidecarContainers:
       - name: SITE_NAME
         value: localhost
       - name: REDIS_CACHE
-        value: localhost:6379
+        value: 127.0.0.1:6379
       - name: REDIS_QUEUE
-        value: localhost:6380
+        value: 127.0.0.1:6380
     resources:
       limits:
         cpu: 300m
