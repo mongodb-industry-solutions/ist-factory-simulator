@@ -106,7 +106,7 @@ services:
           tar -xf /home/frappe/backups/20260305_133141-frontend-private-files.tar -C /home/frappe/frappe-bench/sites/$$SITE_NAME/
           
           echo "Fixing incompatible Scheduled Job Type frequency..."
-          echo "SET SQL_SAFE_UPDATES = 0; UPDATE \`tabScheduled Job Type\` SET frequency = 'Hourly' WHERE frequency = 'Hourly Maintenance'; UPDATE \`tabScheduled Job Type\` SET frequency = 'Daily' WHERE frequency = 'Daily Maintenance';" | bench --site $$SITE_NAME mariadb
+          echo "SET SQL_SAFE_UPDATES = 0; UPDATE \`tabScheduled Job Type\` SET frequency = 'Hourly' WHERE frequency = 'Hourly Maintenance'; UPDATE \`tabScheduled Job Type\` SET frequency = 'Daily' WHERE frequency = 'Daily Maintenance';" | mysql -h $$DB_HOST -u root -p$$MYSQL_ROOT_PASSWORD $$DB_NAME_HASH
           
           echo "Running migration to finalize setup..."
           bench --site $$SITE_NAME migrate
@@ -116,6 +116,9 @@ services:
         else
           echo "Site '$$SITE_NAME' already exists. Skipping initialization."
         fi
+        
+        echo "Sleeping infinitely to keep container alive..."
+        exec tail -f /dev/null
     depends_on:
       - backend
       - db
