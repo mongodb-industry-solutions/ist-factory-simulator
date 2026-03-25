@@ -12,7 +12,9 @@ EXPOSE 8080
 # The nginx entrypoint renders `/templates/nginx/frappe.conf.template` at container startup.
 # Frappe resolves sites from the Host header first, so we force the proxied Host header to match
 # the configured site name instead of the external ingress hostname.
+USER root
 RUN sed -i 's/proxy_set_header Host \$host;/proxy_set_header Host ${FRAPPE_SITE_NAME_HEADER};/g' /templates/nginx/frappe.conf.template
+USER frappe
 
 # Nginx config must be adjusted or it defaults to 8080 anyway
 CMD ["nginx-entrypoint.sh"]
