@@ -6,6 +6,7 @@ env:
 
   ERP_SITE_NAME: localhost
   ERPNEXT_VERSION: v15.17.4
+  BACKEND: "127.0.0.1:8000"
 
 envSecrets:
   MYSQL_ROOT_PASSWORD: factory-simulator
