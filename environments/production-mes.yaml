@@ -33,6 +33,14 @@ ingress:
 mesh:
   enabled: true
 
+# Kanopy security and ownership (requires web-app chart v4.30.0+)
+security:
+  dataClassification: "Internal"
+  dataDesignation: ["MI"]
+
+ownership:
+  driEmail: rami.pinto@mongodb.com
+
 resources:
   limits:
     cpu: 200m
