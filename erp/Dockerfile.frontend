@@ -9,5 +9,11 @@ ENV UPSTREAM_REAL_IP_RECURSIVE=off
 # We need to expose port 8080 as per Kanopy requirements
 EXPOSE 8080
 
+# The standard nginx-entrypoint.sh uses templates that map $host to proxy_set_header Host.
+# Since Frappe routes based on the Host header, and the cluster calls it via the Ingress hostname,
+# we need to inject a script that rewrites the Host header to our explicitly defined ERP_SITE_NAME
+# so that the backend correctly routes to the `localhost` site folder instead of failing with 404.
+RUN sed -i 's/proxy_set_header Host \$host;/proxy_set_header Host \$http_x_frappe_site_name;/g' /etc/nginx/conf.d/frappe.conf.template
+
 # Nginx config must be adjusted or it defaults to 8080 anyway
 CMD ["nginx-entrypoint.sh"]
