@@ -32,6 +32,15 @@ resources:
     cpu: 50m
     memory: 128Mi
 
+# Share the restored Frappe site between frontend, backend, and configurator.
+extraVolumes:
+  - name: erp-site-data
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: erp-site-data
+    mountPath: /home/frappe/frappe-bench/sites/localhost
+
 sidecarContainers:
   - name: backend
     image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:latest
@@ -49,6 +58,9 @@ sidecarContainers:
         value: 127.0.0.1:6379
       - name: REDIS_QUEUE
         value: 127.0.0.1:6380
+    volumeMounts:
+      - name: erp-site-data
+        mountPath: /home/frappe/frappe-bench/sites/localhost
     resources:
       limits:
         cpu: 500m
@@ -131,7 +143,7 @@ sidecarContainers:
         until printf "." && (timeout 1 bash -c "cat < /dev/null > /dev/tcp/$$DB_HOST/3306" 2>/dev/null); do sleep 2; done
         echo "DB is ready."
         
-        if [ ! -d "/home/frappe/frappe-bench/sites/$$SITE_NAME" ]; then
+        if [ ! -f "/home/frappe/frappe-bench/sites/$$SITE_NAME/site_config.json" ]; then
           echo "First-time setup: Initializing '$$SITE_NAME' site..."
           
           # Frappe v15 derives the DB name from the real site path, not the site name.
@@ -172,6 +184,9 @@ sidecarContainers:
         
         echo "Sleeping infinitely to keep container alive..."
         exec tail -f /dev/null
+    volumeMounts:
+      - name: erp-site-data
+        mountPath: /home/frappe/frappe-bench/sites/localhost
     resources:
       limits:
         cpu: 300m

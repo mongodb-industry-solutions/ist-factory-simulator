@@ -78,7 +78,7 @@ services:
         until printf "." && (timeout 1 bash -c "cat < /dev/null > /dev/tcp/$$DB_HOST/3306" 2>/dev/null); do sleep 2; done
         echo "DB is ready."
         
-        if [ ! -d "/home/frappe/frappe-bench/sites/$$SITE_NAME" ]; then
+        if [ ! -f "/home/frappe/frappe-bench/sites/$$SITE_NAME/site_config.json" ]; then
           echo "First-time setup: Initializing '$$SITE_NAME' site..."
           
           # Frappe v15 derives the DB name from the real site path, not the site name.
