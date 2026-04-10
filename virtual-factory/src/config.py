@@ -54,6 +54,9 @@ class Settings:
     erpnext_api_key: str
     erpnext_api_secret: str
 
+    erp_web_url: str
+    mes_web_url: str
+
     enable_background_workers: bool
     data_dir: Path
     templates_dir: Path
@@ -95,6 +98,8 @@ def get_settings() -> Settings:
         erpnext_url=os.getenv("ERPNEXT_URL", "http://localhost:8080"),
         erpnext_api_key=os.getenv("ERPNEXT_API_KEY", ""),
         erpnext_api_secret=os.getenv("ERPNEXT_API_SECRET", ""),
+        erp_web_url=os.getenv("ERP_WEB_URL", "http://localhost:8080"),
+        mes_web_url=os.getenv("MES_WEB_URL", "http://localhost:3000"),
         enable_background_workers=_get_bool("ENABLE_BACKGROUND_WORKERS", True),
         data_dir=package_dir / "data",
         templates_dir=package_dir / "web" / "templates",

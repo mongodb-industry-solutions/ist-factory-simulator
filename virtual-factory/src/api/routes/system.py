@@ -3,13 +3,12 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from config import get_settings
 
 router = APIRouter(tags=["system"])
 
 
-@router.get("/", response_class=HTMLResponse)
-def index() -> str:
-    return """
+_HOME_TEMPLATE = """
 <!doctype html>
 <html>
 <head>
@@ -107,11 +106,11 @@ def index() -> str:
         <span class="card-title">SCADA system</span>
         <p class="card-description">Browse active orders and open the SCADA view for a running order.</p>
       </a>
-      <a class="card" href="https://factory-simulator-erp.industrysolutions.staging.corp.mongodb.com/" target="_blank" rel="noopener">
+      <a class="card" href="{{ERP_WEB_URL}}" target="_blank" rel="noopener">
         <span class="card-title">ERP system</span>
         <p class="card-description">Open the Enterprise Resource Planning system for sales orders and inventory.</p>
       </a>
-      <a class="card" href="https://factory-simulator-mes.industrysolutions.staging.corp.mongodb.com/" target="_blank" rel="noopener">
+      <a class="card" href="{{MES_WEB_URL}}" target="_blank" rel="noopener">
         <span class="card-title">MES system</span>
         <p class="card-description">Open the Manufacturing Execution System for production tracking and quality control.</p>
       </a>
@@ -120,6 +119,16 @@ def index() -> str:
 </body>
 </html>
 """
+
+
+@router.get("/", response_class=HTMLResponse)
+def index() -> str:
+    settings = get_settings()
+    return _HOME_TEMPLATE.replace(
+        "{{ERP_WEB_URL}}", settings.erp_web_url
+    ).replace(
+        "{{MES_WEB_URL}}", settings.mes_web_url
+    )
 
 
 @router.get("/prototype")

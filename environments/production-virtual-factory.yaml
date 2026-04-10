@@ -35,6 +35,9 @@ env:
 
   ERPNEXT_URL: http://factory-simulator-erp-prod:8080
 
+  ERP_WEB_URL: https://factory-simulator-erp.industrysolutions.prod.corp.mongodb.com
+  MES_WEB_URL: https://factory-simulator-mes.industrysolutions.prod.corp.mongodb.com
+
 envSecrets:
   MONGO_URI: factory-simulator
   INFLUXDB_USER_PASSWORD: factory-simulator
