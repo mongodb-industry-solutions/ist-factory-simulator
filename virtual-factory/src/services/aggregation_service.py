@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING
+from pymongo.errors import DuplicateKeyError
 
 from integrations.mongo import MongoStore, serialize_document
+
+logger = logging.getLogger(__name__)
 
 
 class AggregationService:
@@ -156,11 +160,14 @@ class AggregationService:
             "final_status": batch_data["final_status"],
             "event_ids": batch_data["event_ids"],
         }
-        self.mongo.production_units.update_one(
-            {"order.order_id": order_id, "batch_id": batch_id},
-            {"$set": unit},
-            upsert=True,
-        )
+        try:
+            self.mongo.production_units.update_one(
+                {"order_id": order_id, "batch_id": batch_id},
+                {"$set": unit},
+                upsert=True,
+            )
+        except DuplicateKeyError:
+            logger.warning("Duplicate production unit for order=%s batch=%s, skipping", order_id, batch_id)
         return serialize_document(unit)
 
     def list_production_units(self, limit: int = 25) -> dict[str, Any]:

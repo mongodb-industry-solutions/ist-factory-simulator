@@ -12,7 +12,7 @@ dependencies = [
   "paho-mqtt",
   "pymongo",
   "psycopg2-binary",
-  "requests",
+  "requests>=2.33.0",
   "influxdb-client>=1.50.0",
 ]
 
