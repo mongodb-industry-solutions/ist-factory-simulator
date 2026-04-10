@@ -98,7 +98,7 @@ trigger:
     - mes/**
     - .drone.yml
     - environments/staging-mes.yaml
-    - environments/mes-internal-svc.yaml
+    - environments/staging-mes-internal-svc.yaml
 
 steps:
   # Deploy internal MES service
@@ -110,7 +110,7 @@ steps:
         from_secret: staging_kubernetes_token
       namespace: industrysolutions
     commands:
-      - kubectl apply -f environments/mes-internal-svc.yaml
+      - kubectl apply -f environments/staging-mes-internal-svc.yaml
 
   # Build MES Configurator
   - name: publish-mes-configurator
@@ -265,7 +265,7 @@ trigger:
     - mes/**
     - .drone.yml
     - environments/production-mes.yaml
-    - environments/mes-internal-svc.yaml
+    - environments/production-mes-internal-svc.yaml
 
 steps:
   - name: deploy-mes-internal-service-prod
@@ -276,8 +276,7 @@ steps:
         from_secret: prod_kubernetes_token
       namespace: industrysolutions
     commands:
-      # Change the service name to prod internally using sed
-      - "sed 's/name: factory-simulator-mes-internal/name: factory-simulator-mes-prod-internal/g' environments/mes-internal-svc.yaml | kubectl apply -f -"
+      - kubectl apply -f environments/production-mes-internal-svc.yaml
 
   - name: retag-mes-images-for-prod
     image: amazon/aws-cli

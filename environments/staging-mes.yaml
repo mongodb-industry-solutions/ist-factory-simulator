@@ -41,6 +41,15 @@ security:
 ownership:
   driEmail: rami.pinto@mongodb.com
 
+# Keep the demo databases pod-scoped so container restarts do not lose state.
+extraVolumes:
+  - name: mes-postgres-data
+    emptyDir: {}
+  - name: mes-influx-data
+    emptyDir: {}
+  - name: mes-bootstrap-state
+    emptyDir: {}
+
 resources:
   limits:
     cpu: 200m
@@ -62,6 +71,9 @@ sidecarContainers:
             key: POSTGRES_PASSWORD
       - name: POSTGRES_DB
         value: postgres
+    volumeMounts:
+      - name: mes-postgres-data
+        mountPath: /var/lib/postgresql/data
     resources:
       limits:
         cpu: 500m
@@ -82,6 +94,9 @@ sidecarContainers:
           secretKeyRef:
             name: factory-simulator
             key: INFLUXDB_USER_PASSWORD
+    volumeMounts:
+      - name: mes-influx-data
+        mountPath: /var/lib/influxdb
     resources:
       limits:
         cpu: 500m
@@ -138,6 +153,11 @@ sidecarContainers:
           secretKeyRef:
             name: factory-simulator
             key: INFLUXDB_USER_PASSWORD
+    volumeMounts:
+      - name: mes-influx-data
+        mountPath: /var/lib/influxdb
+      - name: mes-bootstrap-state
+        mountPath: /state
     resources:
       limits:
         cpu: 300m
