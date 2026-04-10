@@ -31,6 +31,13 @@ class BackgroundWorkers:
         self._good_qty: defaultdict[str, int] = defaultdict(int)
         self._order_completed: dict[str, bool] = {}
 
+    def _write_live_performance(self, context: dict[str, Any]) -> None:
+        self.influx_gateway.write_performance(
+            status="execute",
+            planned_rate=context["planned_rate"],
+            actual_rate=context["planned_rate"],
+        )
+
     def start(self) -> None:
         if not self.settings.enable_background_workers:
             return
@@ -150,11 +157,7 @@ class BackgroundWorkers:
                 self._good_qty[order_id] = 0
                 self._order_completed[order_id] = False
                 self.influx_gateway.write_availability(status="execute")
-                self.influx_gateway.write_performance(
-                    status="execute",
-                    planned_rate=context["planned_rate"],
-                    actual_rate=context["planned_rate"],
-                )
+                self._write_live_performance(context)
             elif status == "stopped":
                 self.influx_gateway.write_availability(status="stopped")
                 if context:
@@ -166,13 +169,14 @@ class BackgroundWorkers:
             return
 
         station = payload.get("station")
-        if station != "Pack EOL Test":
-            return
         simulator_order_id = payload.get("order_id")
-        if not simulator_order_id:
+        if not station or not simulator_order_id:
             return
         context = self._lookup_order_context(simulator_order_id)
         if not context:
+            return
+        self._write_live_performance(context)
+        if station != "Pack EOL Test":
             return
         if payload.get("metrics", {}).get("pass", False):
             self._good_qty[simulator_order_id] += 1

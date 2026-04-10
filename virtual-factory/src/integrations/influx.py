@@ -241,7 +241,7 @@ class InfluxGateway:
         query = """
             SELECT last(actual_rate) as actual_rate, last(planned_rate) as planned_rate
             FROM Performance
-            WHERE time > now() - 1m
+            WHERE time > now() - 15m
             GROUP BY Site, Area, Line
         """
         url = f"http://{self.settings.influx_host}:{self.settings.influx_port}/query"

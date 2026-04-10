@@ -21,6 +21,7 @@ env:
   INFLUX_HOST: factory-simulator-mes-prod-internal
   INFLUX_PORT: "8086"
   INFLUXDB_DB: smart_factory
+  INFLUXDB_USER: admin
 
   LIBRE_PG_HOST: factory-simulator-mes-prod-internal
   LIBRE_PG_PORT: "5432"
@@ -36,6 +37,7 @@ env:
 
 envSecrets:
   MONGO_URI: factory-simulator
+  INFLUXDB_USER_PASSWORD: factory-simulator
   LIBRE_PG_PASS: factory-simulator
 
 image:
