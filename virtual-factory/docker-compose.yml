@@ -91,7 +91,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "127.0.0.1:5050:5050"
+      - "127.0.0.1:5050:8080"
 
 volumes:
   mongodb_data:
