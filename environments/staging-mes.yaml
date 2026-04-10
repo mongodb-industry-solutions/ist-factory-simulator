@@ -5,7 +5,6 @@ env:
   APP_NAME: factory-simulator-mes
 
   GF_SERVER_HTTP_PORT: "8080"
-  GF_SERVER_PROTOCOL: https
   GF_SERVER_DOMAIN: factory-simulator-mes.industrysolutions.staging.corp.mongodb.com
   GF_SERVER_ROOT_URL: https://factory-simulator-mes.industrysolutions.staging.corp.mongodb.com
   POSTGRES_HOST: localhost
