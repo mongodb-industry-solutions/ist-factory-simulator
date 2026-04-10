@@ -11,7 +11,10 @@
       <h1>EV Pouch Battery Assembly Line</h1>
       <p class="subtle">Order: <strong>{{ order_id }}</strong></p>
     </div>
-    <a class="nav-link" href="{{ orders_path }}">Back to active orders</a>
+    <div style="display:flex;gap:0.5rem;">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="{{ orders_path }}">Back to active orders</a>
+    </div>
   </div>
   <div class="controls">
     <button onclick="startOrder()">Start</button>

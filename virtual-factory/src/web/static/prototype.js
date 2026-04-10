@@ -1,5 +1,6 @@
 let currentOrderId = null;
 let currentScadaUrl = null;
+let productionUnitsData = [];
 
 function apiUrl(path) {
   return path;
@@ -136,7 +137,8 @@ async function loadProductionUnits() {
 
     let html = "";
     if (data.production_units && data.production_units.length > 0) {
-      data.production_units.forEach((unit) => {
+      productionUnitsData = data.production_units;
+      data.production_units.forEach((unit, idx) => {
         const order = unit.order || {};
         const status = unit.final_status === "pass" ? "Pass" : "Fail";
         const statusClass = unit.final_status === "pass" ? "status-pass" : "status-fail";
@@ -145,7 +147,10 @@ async function loadProductionUnits() {
           <div class="container-card production-unit-card">
             <div class="card-header">
               <strong>Order ${escapeHtml(unit.order_id || "N/A")} · Batch ${escapeHtml(unit.batch_id || "N/A")}</strong>
-              <span class="status-pill ${statusClass}">${status}</span>
+              <div class="card-header-actions">
+                <button class="btn-json" onclick="showUnitJson(${idx})" title="View raw JSON">{ }</button>
+                <span class="status-pill ${statusClass}">${status}</span>
+              </div>
             </div>
             <div class="card-meta">Completed ${escapeHtml(formatTimestamp(unit.completed_at))}</div>
             <div><strong>Customer:</strong> ${escapeHtml(order.customer || "N/A")} | <strong>Sales Order:</strong> ${escapeHtml(order.sales_order || "N/A")}</div>
@@ -335,6 +340,36 @@ async function loadMachineEvents() {
   } catch (error) {
     document.getElementById("eventsOutput").textContent = "Error: " + error;
   }
+}
+
+function showUnitJson(index) {
+  const unit = productionUnitsData[index];
+  if (!unit) return;
+
+  const existing = document.getElementById("jsonModal");
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "jsonModal";
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <strong>Production Unit JSON</strong>
+        <button class="btn-default modal-close" onclick="closeJsonModal()">&times;</button>
+      </div>
+      <pre class="modal-body">${escapeHtml(JSON.stringify(unit, null, 2))}</pre>
+    </div>
+  `;
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeJsonModal();
+  });
+  document.body.appendChild(overlay);
+}
+
+function closeJsonModal() {
+  const modal = document.getElementById("jsonModal");
+  if (modal) modal.remove();
 }
 
 setInterval(listOrders, 5000);

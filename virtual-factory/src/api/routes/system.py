@@ -107,6 +107,14 @@ def index() -> str:
         <span class="card-title">SCADA system</span>
         <p class="card-description">Browse active orders and open the SCADA view for a running order.</p>
       </a>
+      <a class="card" href="https://factory-simulator-erp.industrysolutions.staging.corp.mongodb.com/" target="_blank" rel="noopener">
+        <span class="card-title">ERP system</span>
+        <p class="card-description">Open the Enterprise Resource Planning system for sales orders and inventory.</p>
+      </a>
+      <a class="card" href="https://factory-simulator-mes.industrysolutions.staging.corp.mongodb.com/" target="_blank" rel="noopener">
+        <span class="card-title">MES system</span>
+        <p class="card-description">Open the Manufacturing Execution System for production tracking and quality control.</p>
+      </a>
     </section>
   </main>
 </body>
