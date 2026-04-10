@@ -18,9 +18,22 @@ CMD ["marker=\"/state/configured\"; \
         until pg_isready -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres >/dev/null 2>&1; do \
           sleep 2; \
         done; \
-        dropdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" --if-exists \"$POSTGRES_DB\" || true; \
-        createdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" \"$POSTGRES_DB\"; \
-        psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
+        pg_restore_attempt=0; \
+        until [ \"$pg_restore_attempt\" -ge 5 ]; do \
+          psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres -v ON_ERROR_STOP=1 -c \"ALTER DATABASE \\\"$POSTGRES_DB\\\" WITH ALLOW_CONNECTIONS false\" >/dev/null 2>&1 || true; \
+          psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres -v ON_ERROR_STOP=1 -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$POSTGRES_DB' AND pid <> pg_backend_pid()\" >/dev/null 2>&1 || true; \
+          dropdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" --if-exists \"$POSTGRES_DB\" >/dev/null 2>&1 || true; \
+          if createdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" \"$POSTGRES_DB\" >/dev/null 2>&1; then \
+            psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
+            break; \
+          fi; \
+          pg_restore_attempt=\"$((pg_restore_attempt + 1))\"; \
+          sleep 2; \
+        done; \
+        if [ \"$pg_restore_attempt\" -ge 5 ]; then \
+          echo \"Postgres restore failed\"; \
+          exit 1; \
+        fi; \
         until influx -host localhost -execute 'SHOW DATABASES' >/dev/null 2>&1; do \
           sleep 2; \
         done; \
