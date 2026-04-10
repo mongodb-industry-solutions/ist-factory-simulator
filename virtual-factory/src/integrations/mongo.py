@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING, MongoClient
 
 from config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 def serialize_document(doc: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -41,6 +44,8 @@ class MongoStore:
         self.production_units = self.db["production_units"]
 
     def ensure_indexes(self) -> None:
+        self._migrate_production_units_index()
+
         self.orders.create_index([("order_id", ASCENDING)], unique=True)
         self.orders.create_index([("status", ASCENDING), ("created_at", DESCENDING)])
         self.thresholds.create_index([("order_id", ASCENDING), ("machine", ASCENDING)], unique=True)
@@ -51,5 +56,17 @@ class MongoStore:
         self.orders_current.create_index([("order.id", ASCENDING)], unique=True)
         self.orders_current.create_index([("order.order_id", ASCENDING)])
         self.products.create_index([("product.id", ASCENDING)], unique=True)
-        self.production_units.create_index([("order.order_id", ASCENDING), ("batch_id", ASCENDING)], unique=True)
+        self.production_units.create_index([("order_id", ASCENDING), ("batch_id", ASCENDING)], unique=True)
         self.production_units.create_index([("completed_at", ASCENDING)])
+
+    def _migrate_production_units_index(self) -> None:
+        """Drop the legacy order.order_id compound index and remove orphaned docs."""
+        old_index = "order.order_id_1_batch_id_1"
+        existing = {idx["name"] for idx in self.production_units.list_indexes()}
+        if old_index not in existing:
+            return
+        result = self.production_units.delete_many({"order_id": None})
+        if result.deleted_count:
+            logger.info("Cleaned up %d production_units with null order_id", result.deleted_count)
+        self.production_units.drop_index(old_index)
+        logger.info("Dropped legacy index %s on production_units", old_index)
