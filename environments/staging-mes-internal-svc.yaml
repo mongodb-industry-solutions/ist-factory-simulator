@@ -6,7 +6,7 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: web-app
+    app: web-app
     app.kubernetes.io/instance: factory-simulator-mes
   ports:
     - name: postgres
