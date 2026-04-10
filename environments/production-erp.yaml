@@ -1,0 +1,204 @@
+env:
+  NODE_ENV: production
+  APP_ENV: production
+  AWS_REGION: us-east-1
+  APP_NAME: factory-simulator-erp-prod
+
+  ERP_SITE_NAME: localhost
+  ERPNEXT_VERSION: v15.17.4
+  BACKEND: "127.0.0.1:8000"
+
+envSecrets:
+  MYSQL_ROOT_PASSWORD: factory-simulator
+  ADMIN_PASSWORD: factory-simulator
+
+image:
+  repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-frontend
+  tag: latest
+
+ingress:
+  enabled: true
+  hosts:
+    - factory-simulator-erp.industrysolutions.prod.corp.mongodb.com
+
+mesh:
+  enabled: true
+
+# Kanopy security and ownership (requires web-app chart v4.30.0+)
+security:
+  dataClassification: "Internal"
+  dataDesignation: ["MI"]
+
+ownership:
+  driEmail: rami.pinto@mongodb.com
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+# Share the restored Frappe site between frontend, backend, and configurator.
+extraVolumes:
+  - name: erp-site-data
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: erp-site-data
+    mountPath: /home/frappe/frappe-bench/sites/localhost
+
+sidecarContainers:
+  - name: backend
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-backend:latest
+    env:
+      - name: DB_HOST
+        value: 127.0.0.1
+      - name: DB_PORT
+        value: "3306"
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+      - name: REDIS_CACHE
+        value: 127.0.0.1:6379
+      - name: REDIS_QUEUE
+        value: 127.0.0.1:6380
+    volumeMounts:
+      - name: erp-site-data
+        mountPath: /home/frappe/frappe-bench/sites/localhost
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: mariadb
+    image: mariadb:10.6
+    args:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --max-allowed-packet=512M
+    env:
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: redis-cache
+    image: redis:6.2-alpine
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: redis-queue
+    image: redis:6.2-alpine
+    args:
+      - --port
+      - "6380"
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: configurator
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-erp-configurator:latest
+    env:
+      - name: DB_HOST
+        value: 127.0.0.1
+      - name: MYSQL_ROOT_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: MYSQL_ROOT_PASSWORD
+      - name: ADMIN_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: ADMIN_PASSWORD
+      - name: SITE_NAME
+        value: localhost
+      - name: REDIS_CACHE
+        value: 127.0.0.1:6379
+      - name: REDIS_QUEUE
+        value: 127.0.0.1:6380
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -e
+        # Wait for MariaDB to be fully ready
+        until printf "." && (timeout 1 bash -c "cat < /dev/null > /dev/tcp/$$DB_HOST/3306" 2>/dev/null); do sleep 2; done
+        echo "DB is ready."
+        
+        if [ ! -f "/home/frappe/frappe-bench/sites/$$SITE_NAME/site_config.json" ]; then
+          echo "First-time setup: Initializing '$$SITE_NAME' site..."
+          
+          # Frappe v15 derives the DB name from the real site path, not the site name.
+          DB_NAME_HASH=$$(python3 -c 'import hashlib, os; site_name = os.environ["SITE_NAME"]; site_path = os.path.realpath(f"/home/frappe/frappe-bench/sites/{site_name}"); print("_" + hashlib.sha1(site_path.encode(), usedforsecurity=False).hexdigest()[:16])')
+          echo "Cleaning up potential old database/user artifacts for $$DB_NAME_HASH..."
+          mysql -h $$DB_HOST -u root -p$$MYSQL_ROOT_PASSWORD -e "DELETE FROM mysql.user WHERE User = '$$DB_NAME_HASH'; DROP DATABASE IF EXISTS \`$$DB_NAME_HASH\`; FLUSH PRIVILEGES;" || true
+          
+          echo "Creating new site..."
+          bench new-site $$SITE_NAME --db-name $$DB_NAME_HASH --db-host $$DB_HOST --db-root-password $$MYSQL_ROOT_PASSWORD --admin-password $$ADMIN_PASSWORD --no-mariadb-socket --force
+          
+          # Force set the db_host in the site_config.json to ensure future connections work
+          bench --site $$SITE_NAME set-config db_host $$DB_HOST
+          bench --site $$SITE_NAME set-config redis_cache redis://127.0.0.1:6379
+          bench --site $$SITE_NAME set-config redis_queue redis://127.0.0.1:6379
+          bench --site $$SITE_NAME set-config redis_socketio redis://127.0.0.1:6379
+          
+          echo "Restoring Database from backup..."
+          echo "y" | bench --site $$SITE_NAME restore /home/frappe/backups/20260305_133141-frontend-database.sql --db-root-password $$MYSQL_ROOT_PASSWORD
+
+          # Reset the public demo login from env instead of committing password hashes.
+          bench --site $$SITE_NAME set-admin-password $$ADMIN_PASSWORD
+          
+          echo "Restoring Public and Private files..."
+          tar -xf /home/frappe/backups/20260305_133141-frontend-files.tar -C /home/frappe/frappe-bench/sites/$$SITE_NAME/
+          tar -xf /home/frappe/backups/20260305_133141-frontend-private-files.tar -C /home/frappe/frappe-bench/sites/$$SITE_NAME/
+          
+          echo "Fixing incompatible Scheduled Job Type frequency..."
+          echo "SET SQL_SAFE_UPDATES = 0; UPDATE \`tabScheduled Job Type\` SET frequency = 'Hourly' WHERE frequency = 'Hourly Maintenance'; UPDATE \`tabScheduled Job Type\` SET frequency = 'Daily' WHERE frequency = 'Daily Maintenance';" | mysql -h $$DB_HOST -u root -p$$MYSQL_ROOT_PASSWORD $$DB_NAME_HASH
+          
+          echo "Running migration to finalize setup..."
+          bench --site $$SITE_NAME migrate
+          echo "=========================================="
+          echo "ERPNext setup complete and data restored!"
+          echo "=========================================="
+        else
+          echo "Site '$$SITE_NAME' already exists. Skipping initialization."
+        fi
+        
+        echo "Sleeping infinitely to keep container alive..."
+        exec tail -f /dev/null
+    volumeMounts:
+      - name: erp-site-data
+        mountPath: /home/frappe/frappe-bench/sites/localhost
+    resources:
+      limits:
+        cpu: 300m
+        memory: 512Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi

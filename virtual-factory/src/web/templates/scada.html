@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>EV Pouch Line SCADA</title>
+  <link rel="stylesheet" href="/static/scada.css" />
+</head>
+<body data-order-id="{{ order_id }}">
+  <div class="page-header">
+    <div>
+      <h1>EV Pouch Battery Assembly Line</h1>
+      <p class="subtle">Order: <strong>{{ order_id }}</strong></p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="{{ orders_path }}">Back to active orders</a>
+    </div>
+  </div>
+  <div class="controls">
+    <button onclick="startOrder()">Start</button>
+    <button onclick="stopOrder()">Stop</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Machine</th>
+        <th>Cell ID</th>
+        <th>Current Batch ID</th>
+        <th>Step</th>
+        <th>Output</th>
+        <th>Metrics</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script>
+    window.SCADA_STATIONS = {{ stations | tojson }};
+  </script>
+  <script src="/static/scada.js"></script>
+</body>
+</html>

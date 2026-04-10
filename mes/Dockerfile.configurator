@@ -1,0 +1,53 @@
+FROM influxdb:1.8
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update >/dev/null && \
+    apt-get install -y --no-install-recommends postgresql-client >/dev/null && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY backups/postgres/libre_postgres_backup.sql /seed/libre_postgres_backup.sql
+COPY backups/influx /seed/libre_influx_backup
+RUN mkdir -p /state
+
+ENTRYPOINT ["/bin/sh", "-ec"]
+CMD ["marker=\"/state/configured\"; \
+      if [ -f \"$marker\" ]; then \
+        echo \"MES seed already restored, skipping.\"; \
+      else \
+        until pg_isready -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres >/dev/null 2>&1; do \
+          sleep 2; \
+        done; \
+        pg_restore_attempt=0; \
+        until [ \"$pg_restore_attempt\" -ge 5 ]; do \
+          psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres -v ON_ERROR_STOP=1 -c \"ALTER DATABASE \\\"$POSTGRES_DB\\\" WITH ALLOW_CONNECTIONS false\" >/dev/null 2>&1 || true; \
+          psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d postgres -v ON_ERROR_STOP=1 -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$POSTGRES_DB' AND pid <> pg_backend_pid()\" >/dev/null 2>&1 || true; \
+          dropdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" --if-exists \"$POSTGRES_DB\" >/dev/null 2>&1 || true; \
+          if createdb -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" \"$POSTGRES_DB\" >/dev/null 2>&1; then \
+            psql -h ${POSTGRES_HOST:-postgres} -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" < /seed/libre_postgres_backup.sql; \
+            break; \
+          fi; \
+          pg_restore_attempt=\"$((pg_restore_attempt + 1))\"; \
+          sleep 2; \
+        done; \
+        if [ \"$pg_restore_attempt\" -ge 5 ]; then \
+          echo \"Postgres restore failed\"; \
+          exit 1; \
+        fi; \
+        until influx -host localhost -execute 'SHOW DATABASES' >/dev/null 2>&1; do \
+          sleep 2; \
+        done; \
+        influx -host localhost -execute \"DROP DATABASE \\\"$INFLUXDB_DB\\\"\" >/dev/null 2>&1 || true; \
+        restore_attempt=0; \
+        until influxd restore -portable -host localhost:8088 -db \"$INFLUXDB_DB\" /seed/libre_influx_backup; do \
+          restore_attempt=\"$((restore_attempt + 1))\"; \
+          if [ \"$restore_attempt\" -ge 5 ]; then \
+            echo \"Influx restore failed\"; \
+            exit 1; \
+          fi; \
+          sleep 2; \
+        done; \
+        touch \"$marker\"; \
+  fi; \
+  echo \"Sleeping infinitely to keep container alive...\"; \
+  exec tail -f /dev/null"]

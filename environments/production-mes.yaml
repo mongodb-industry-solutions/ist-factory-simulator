@@ -1,0 +1,252 @@
+env:
+  NODE_ENV: production
+  APP_ENV: production
+  AWS_REGION: us-east-1
+  APP_NAME: factory-simulator-mes-prod
+
+  GF_PATHS_PLUGINS: /work/plugins
+  GF_SERVER_HTTP_PORT: "3001"
+  GF_SERVER_DOMAIN: factory-simulator-mes.industrysolutions.prod.corp.mongodb.com
+  GF_SERVER_ROOT_URL: https://factory-simulator-mes.industrysolutions.prod.corp.mongodb.com
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: postgres
+  POSTGRES_DB: smartfactory
+  INFLUXDB_DB: smart_factory
+  INFLUXDB_USER: admin
+  INFLUXDB_HOST: localhost
+  INFLUXDB_PORT: "8086"
+  GRAFANA_ADMIN_USER: admin
+  PGRST_DB_ANON_ROLE: web_anon
+
+envSecrets:
+  POSTGRES_PASSWORD: factory-simulator
+  INFLUXDB_USER_PASSWORD: factory-simulator
+  GRAFANA_ADMIN_PASSWORD: factory-simulator
+
+image:
+  repository: spruiktec/libre-grafana
+  tag: latest
+
+ingress:
+  enabled: true
+  hosts:
+    - factory-simulator-mes.industrysolutions.prod.corp.mongodb.com
+
+mesh:
+  enabled: true
+
+# Kanopy security and ownership (requires web-app chart v4.30.0+)
+security:
+  dataClassification: "Internal"
+  dataDesignation: ["MI"]
+
+ownership:
+  driEmail: rami.pinto@mongodb.com
+
+command:
+  - /bin/bash
+  - -ec
+
+args:
+  - |
+    set -euo pipefail
+
+    mkdir -p /work/plugins
+    rm -rf /work/plugins/*
+    cp -a /var/lib/grafana/plugins/. /work/plugins/
+
+    for f in \
+      /work/plugins/libre-production-line-time-setter-panel/utils.js \
+      /work/plugins/libre-scheduler-order-mgt-table-panel/utils.js \
+      /work/plugins/libre-production-schedule-gantt-chart-panel/utils.js \
+      /work/plugins/libre-event-editor-table-panel/utils.js \
+      /work/plugins/libre-operator-order-mgt-table-panel/utils.js
+    do
+      sed -i \
+        -e "s|postgRestHost = 'http://' + hostname + ':5436/'|postgRestHost = window.location.origin + '/postgrest/'|g" \
+        -e "s|postgRestHost = protocol + hostname + ':5436/'|postgRestHost = window.location.origin + '/postgrest/'|g" \
+        -e "s|postgRestHost = proto + hostname + ':5436/'|postgRestHost = window.location.origin + '/postgrest/'|g" \
+        -e "s|influxHost = 'http://' + hostname + ':8086/'|influxHost = window.location.origin + '/influx/'|g" \
+        -e "s|influxHost = protocol + hostname + ':8086/'|influxHost = window.location.origin + '/influx/'|g" \
+        -e "s|influxHost = proto + hostname + ':8086/'|influxHost = window.location.origin + '/influx/'|g" \
+        "$f"
+    done
+
+    exec /run.sh
+
+# Keep the demo databases pod-scoped so container restarts do not lose state.
+extraVolumes:
+  - name: mes-postgres-data
+    emptyDir: {}
+  - name: mes-influx-data
+    emptyDir: {}
+  - name: mes-bootstrap-state
+    emptyDir: {}
+  - name: mes-grafana-plugin-work
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: mes-grafana-plugin-work
+    mountPath: /work/plugins
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+sidecarContainers:
+  - name: postgres
+    image: spruiktec/libre-postgres
+    env:
+      - name: POSTGRES_USER
+        value: postgres
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: POSTGRES_DB
+        value: postgres
+    volumeMounts:
+      - name: mes-postgres-data
+        mountPath: /var/lib/postgresql/data
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: influx
+    image: influxdb:1.8
+    env:
+      - name: INFLUXDB_DB
+        value: smart_factory
+      - name: INFLUXDB_USER
+        value: admin
+      - name: INFLUXDB_USER_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: INFLUXDB_USER_PASSWORD
+    volumeMounts:
+      - name: mes-influx-data
+        mountPath: /var/lib/influxdb
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  - name: postrest
+    image: postgrest/postgrest:v12.2.12
+    env:
+      - name: PGRST_DB_URI
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: PGRST_DB_URI
+      - name: PGRST_DB_SCHEMA
+        value: public
+      - name: PGRST_DB_ANON_ROLE
+        value: web_anon
+      - name: PGRST_SERVER_PORT
+        value: "3000"
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi
+
+  - name: configurator
+    image: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator-mes-configurator:latest
+    env:
+      - name: POSTGRES_USER
+        value: postgres
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: POSTGRES_DB
+        value: smartfactory
+      - name: PGPASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: POSTGRES_PASSWORD
+      - name: INFLUXDB_DB
+        value: smart_factory
+      - name: INFLUXDB_USER
+        value: admin
+      - name: INFLUXDB_USER_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: factory-simulator
+            key: INFLUXDB_USER_PASSWORD
+    volumeMounts:
+      - name: mes-influx-data
+        mountPath: /var/lib/influxdb
+      - name: mes-bootstrap-state
+        mountPath: /state
+    resources:
+      limits:
+        cpu: 300m
+        memory: 512Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
+
+  - name: grafana-proxy
+    image: nginx:1.27-alpine
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        cat >/etc/nginx/conf.d/default.conf <<'EOF'
+        server {
+          listen 8080;
+
+          location /postgrest/ {
+            proxy_pass http://127.0.0.1:3000/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location /influx/ {
+            proxy_pass http://127.0.0.1:8086/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location / {
+            proxy_pass http://127.0.0.1:3001/;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+          }
+        }
+        EOF
+
+        exec nginx -g 'daemon off;'
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 64Mi

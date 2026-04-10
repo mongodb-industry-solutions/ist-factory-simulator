@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pymongo import ASCENDING, DESCENDING, MongoClient
+
+from config import Settings
+
+
+def serialize_document(doc: dict[str, Any] | None) -> dict[str, Any] | None:
+    if doc is None:
+        return None
+    serialized: dict[str, Any] = {}
+    for key, value in doc.items():
+        if key == "_id":
+            continue
+        if isinstance(value, datetime):
+            serialized[key] = value.isoformat()
+        elif isinstance(value, dict):
+            serialized[key] = serialize_document(value) or {}
+        elif isinstance(value, list):
+            serialized[key] = [
+                serialize_document(item) if isinstance(item, dict) else item for item in value
+            ]
+        else:
+            serialized[key] = value
+    return serialized
+
+
+class MongoStore:
+    def __init__(self, settings: Settings) -> None:
+        self.client = MongoClient(settings.mongo_uri)
+        self.db = self.client[settings.mongo_db]
+        self.orders = self.db["simulator_orders"]
+        self.thresholds = self.db["machine_thresholds"]
+        self.alerts = self.db["machine_alerts"]
+        self.machine_events = self.db[settings.mongo_events_collection]
+        self.orders_current = self.db["orders_current"]
+        self.products = self.db["products"]
+        self.production_units = self.db["production_units"]
+
+    def ensure_indexes(self) -> None:
+        self.orders.create_index([("order_id", ASCENDING)], unique=True)
+        self.orders.create_index([("status", ASCENDING), ("created_at", DESCENDING)])
+        self.thresholds.create_index([("order_id", ASCENDING), ("machine", ASCENDING)], unique=True)
+        self.alerts.create_index([("order_id", ASCENDING), ("timestamp", DESCENDING)])
+        self.machine_events.create_index([("event_id", ASCENDING)], unique=True)
+        self.machine_events.create_index([("order_id", ASCENDING), ("ts", DESCENDING)])
+        self.machine_events.create_index([("order_id", ASCENDING), ("batch_id", ASCENDING), ("ts", ASCENDING)])
+        self.orders_current.create_index([("order.id", ASCENDING)], unique=True)
+        self.orders_current.create_index([("order.order_id", ASCENDING)])
+        self.products.create_index([("product.id", ASCENDING)], unique=True)
+        self.production_units.create_index([("order.order_id", ASCENDING), ("batch_id", ASCENDING)], unique=True)
+        self.production_units.create_index([("completed_at", ASCENDING)])

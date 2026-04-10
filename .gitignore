@@ -8,10 +8,18 @@ __pycache__/
 venv/
 ENV/
 env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage/
 
 # Environment variables
 .env
 .env.local
+erp/.env
+mes/.env
+virtual-factory/.env
 
 # IDEs
 .vscode/
@@ -25,13 +33,14 @@ env/
 Thumbs.db
 
 # Logs
-logs/*.log
+logs
 *.log
 
 # Data
 data/events.jsonl
 data/*.db
 data/*.sqlite
+virtual-factory/src/data/
 
 # MongoDB
 *.mongodb
@@ -41,7 +50,14 @@ data/*.sqlite
 *.bak
 *.backup
 
-# Test files (except test_external_app.py which is part of the project)
-test_*.py
-!test_external_app.py
+# ERP demo local-only secrets
+erp/backups/*-site_config_backup.json
+erp/backups/*.sql.gz
+
+# MES demo
+mes/docker-compose.*.yml
+
+# Ad-hoc root test scripts
+/test_*.py
 scratch/
+.temp*/
