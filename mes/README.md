@@ -58,7 +58,9 @@ What happens automatically:
 - PostgreSQL: `127.0.0.1:5432`
 - InfluxDB: `127.0.0.1:8086`
 
-Grafana credentials come from `mes/.env`:
+Grafana anonymous access is enabled by default with the `Viewer` role so the simulator home page can open MES dashboards without prompting for login.
+
+Use the Grafana admin credentials from `mes/.env` when you need to edit or create dashboards:
 
 - Username: `GRAFANA_ADMIN_USER`
 - Password: `GRAFANA_ADMIN_PASSWORD`

@@ -42,6 +42,8 @@ envSecrets:
   MONGO_URI: factory-simulator
   INFLUXDB_USER_PASSWORD: factory-simulator
   LIBRE_PG_PASS: factory-simulator
+  ERPNEXT_API_KEY: factory-simulator
+  ERPNEXT_API_SECRET: factory-simulator
 
 image:
   repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator

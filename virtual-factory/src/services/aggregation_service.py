@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING
@@ -9,6 +10,16 @@ from pymongo.errors import DuplicateKeyError
 from integrations.mongo import MongoStore, serialize_document
 
 logger = logging.getLogger(__name__)
+
+# (station label, process key, boolean flag key) used to derive per-station
+# defect counts from the embedded process block of each production unit.
+DEFECT_STATIONS = [
+    ("Z-Fold Stacking", "z_fold", "alignment_ok"),
+    ("Laser Tab Welding", "laser_welding", "weld_ok"),
+    ("Ultrasonic Busbar Welding", "busbar_welding", "weld_ok"),
+    ("Pouch / Pack Sealing", "pack_sealing", "seal_ok"),
+    ("Helium Leak Test", "leak_test", "pass"),
+]
 
 
 class AggregationService:
@@ -191,3 +202,162 @@ class AggregationService:
         if not order_id or not batch_id:
             return
         self.create_production_unit(order_id, int(batch_id))
+
+    @staticmethod
+    def _iso(value: Any) -> Any:
+        return value.isoformat() if hasattr(value, "isoformat") else value
+
+    def build_metrics_overview(self, order_id: str | None = None, limit: int = 100) -> dict[str, Any]:
+        """Aggregate plant-ops KPIs for the production analytics dashboard.
+
+        All figures are scoped to the current production day (UTC midnight to
+        now) so the KPIs and every chart are consistent and reflect a single
+        shift/day of output, as a real plant operations view would. The heavy
+        lifting runs inside one MongoDB ``$facet`` aggregation so the
+        computation happens database-side; Python only reshapes the result.
+        """
+        day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        unit_match: dict[str, Any] = {"completed_at": {"$gte": day_start}}
+        alert_match: dict[str, Any] = {"timestamp": {"$gte": day_start}}
+        if order_id:
+            unit_match["order_id"] = order_id
+            alert_match["order_id"] = order_id
+
+        # Defect counters are built programmatically so the per-station flags
+        # stay in sync with DEFECT_STATIONS.
+        defect_group: dict[str, Any] = {"_id": None}
+        for _, proc_key, flag_key in DEFECT_STATIONS:
+            field = f"$process.{proc_key}.{flag_key}"
+            defect_group[f"{proc_key}__total"] = {
+                "$sum": {"$cond": [{"$ne": [field, None]}, 1, 0]}
+            }
+            defect_group[f"{proc_key}__defects"] = {
+                "$sum": {"$cond": [{"$eq": [field, False]}, 1, 0]}
+            }
+
+        # Each facet branch is defined once and reused both to run the
+        # aggregation and to expose the effective pipeline to the UI. The day
+        # filter in the prefix keeps KPIs and all charts on the same window.
+        prefix: list[dict[str, Any]] = [{"$match": unit_match}]
+        summary_branch = [
+            {
+                "$group": {
+                    "_id": None,
+                    "units": {"$sum": 1},
+                    "pass": {"$sum": {"$cond": [{"$eq": ["$final_status", "pass"]}, 1, 0]}},
+                    "fail": {"$sum": {"$cond": [{"$ne": ["$final_status", "pass"]}, 1, 0]}},
+                    "avg_cycle": {"$avg": "$cycle_time_sec"},
+                }
+            }
+        ]
+        throughput_branch = [
+            {
+                "$group": {
+                    "_id": {"$dateTrunc": {"date": "$completed_at", "unit": "hour"}},
+                    "count": {"$sum": 1},
+                }
+            },
+            {"$sort": {"_id": ASCENDING}},
+        ]
+        cycle_time_branch = [
+            {"$sort": {"completed_at": DESCENDING}},
+            {"$limit": int(limit)},
+            {"$sort": {"completed_at": ASCENDING}},
+            {
+                "$project": {
+                    "_id": 0,
+                    "label": {
+                        "$concat": [
+                            {"$toString": {"$ifNull": ["$order_id", ""]}},
+                            " #",
+                            {"$toString": {"$ifNull": ["$batch_id", ""]}},
+                        ]
+                    },
+                    "completed_at": "$completed_at",
+                    "cycle_time_sec": "$cycle_time_sec",
+                }
+            },
+        ]
+        grade_branch = [
+            {"$unwind": "$cells"},
+            {"$group": {"_id": "$cells.grade", "count": {"$sum": 1}}},
+        ]
+        defects_branch = [{"$group": defect_group}]
+
+        pipeline: list[dict[str, Any]] = prefix + [
+            {
+                "$facet": {
+                    "summary": summary_branch,
+                    "throughput": throughput_branch,
+                    "cycle_time_trend": cycle_time_branch,
+                    "grade_distribution": grade_branch,
+                    "defects": defects_branch,
+                }
+            }
+        ]
+
+        facet = next(iter(self.mongo.production_units.aggregate(pipeline)), {})
+
+        summary_rows = facet.get("summary") or []
+        summary = summary_rows[0] if summary_rows else {}
+        units_today = int(summary.get("units", 0) or 0)
+        pass_count = int(summary.get("pass", 0) or 0)
+        fail_count = int(summary.get("fail", 0) or 0)
+        avg_cycle = round(float(summary.get("avg_cycle") or 0.0), 2)
+        first_pass_yield = round(pass_count / units_today * 100, 1) if units_today else 0.0
+
+        throughput = [
+            {"bucket": self._iso(row.get("_id")), "count": int(row.get("count", 0))}
+            for row in facet.get("throughput", [])
+        ]
+
+        cycle_time_trend = [
+            {
+                "label": row.get("label"),
+                "completed_at": self._iso(row.get("completed_at")),
+                "cycle_time_sec": round(float(row.get("cycle_time_sec") or 0.0), 2),
+            }
+            for row in facet.get("cycle_time_trend", [])
+        ]
+
+        grade_distribution = {"A": 0, "B": 0, "C": 0, "Reject": 0}
+        for row in facet.get("grade_distribution", []):
+            grade = row.get("_id")
+            if grade in grade_distribution:
+                grade_distribution[grade] = int(row.get("count", 0))
+
+        defect_rows = facet.get("defects") or []
+        defect_doc = defect_rows[0] if defect_rows else {}
+        defects_by_station = [
+            {
+                "station": label,
+                "defects": int(defect_doc.get(f"{proc_key}__defects", 0) or 0),
+                "total": int(defect_doc.get(f"{proc_key}__total", 0) or 0),
+            }
+            for label, proc_key, _ in DEFECT_STATIONS
+        ]
+
+        return {
+            "kpis": {
+                "total_units": units_today,
+                "first_pass_yield": first_pass_yield,
+                "avg_cycle_time_sec": avg_cycle,
+                "active_orders": self.mongo.orders.count_documents({"status": "running"}),
+                "open_alerts": self.mongo.alerts.count_documents(alert_match),
+            },
+            "yield": {"pass": pass_count, "fail": fail_count},
+            "throughput": throughput,
+            "cycle_time_trend": cycle_time_trend,
+            "grade_distribution": grade_distribution,
+            "defects_by_station": defects_by_station,
+            # Effective aggregation pipeline behind each chart, surfaced so the
+            # UI can display exactly how every visualization is computed.
+            "pipelines": {
+                "collection": "production_units",
+                "throughput": prefix + throughput_branch,
+                "yield": prefix + summary_branch,
+                "cycle_time": prefix + cycle_time_branch,
+                "grade": prefix + grade_branch,
+                "defects": prefix + defects_branch,
+            },
+        }
