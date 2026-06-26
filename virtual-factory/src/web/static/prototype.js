@@ -34,12 +34,30 @@ function formatCycleTime(value) {
   return `${seconds.toFixed(1)}s`;
 }
 
+let isCreatingOrder = false;
+
 async function createOrder() {
+  if (isCreatingOrder) {
+    return;
+  }
+
   const product_id = document.getElementById("product_id").value;
   const quantity = parseInt(document.getElementById("quantity").value, 10);
   const customer = document.getElementById("customer").value;
   const customer_po = document.getElementById("customer_po").value;
   const delivery_date = document.getElementById("delivery_date").value;
+
+  const button = document.getElementById("startSimulatorBtn");
+  const originalLabel = button ? button.innerHTML : "";
+
+  isCreatingOrder = true;
+  if (button) {
+    button.disabled = true;
+    button.classList.add("btn-loading");
+    button.innerHTML = '<span class="btn-spinner"></span>Starting Simulator…';
+  }
+  document.getElementById("createOutput").textContent =
+    "Creating order… this can take a few seconds while the ERP sales order is created.";
 
   try {
     const response = await fetch(apiUrl("/api/orders/create"), {
@@ -65,6 +83,13 @@ async function createOrder() {
     }
   } catch (error) {
     document.getElementById("createOutput").textContent = "Error: " + error;
+  } finally {
+    isCreatingOrder = false;
+    if (button) {
+      button.disabled = false;
+      button.classList.remove("btn-loading");
+      button.innerHTML = originalLabel;
+    }
   }
 }
 
