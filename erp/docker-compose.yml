@@ -53,8 +53,10 @@ services:
     volumes:
       - erp-site-data:/home/frappe/frappe-bench/sites
     depends_on:
-      - backend
-      - configurator
+      backend:
+        condition: service_started
+      configurator:
+        condition: service_healthy
 
   # THE AUTOMATOR: Automatically restores data if the site doesn't exist
   configurator:
@@ -74,6 +76,12 @@ services:
       - ERPNEXT_API_KEY=${ERPNEXT_API_KEY:-}
       - ERPNEXT_API_SECRET=${ERPNEXT_API_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /home/frappe/frappe-bench/sites/$${SITE_NAME}/.erp_api_credentials_ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 5s
     command:
       - |
         set -e

@@ -206,6 +206,15 @@ sidecarContainers:
         
         echo "Sleeping infinitely to keep container alive..."
         exec tail -f /dev/null
+    readinessProbe:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - test -f /home/frappe/frappe-bench/sites/localhost/.erp_api_credentials_ready
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      failureThreshold: 60
     volumeMounts:
       - name: erp-site-data
         mountPath: /home/frappe/frappe-bench/sites/localhost
