@@ -17,6 +17,8 @@ env:
   INFLUXDB_HOST: localhost
   INFLUXDB_PORT: "8086"
   GRAFANA_ADMIN_USER: admin
+  GF_AUTH_ANONYMOUS_ENABLED: "true"
+  GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
   PGRST_DB_ANON_ROLE: web_anon
 
 envSecrets:
