@@ -203,10 +203,9 @@ If `ERPNEXT_API_KEY` and `ERPNEXT_API_SECRET` are empty in `virtual-factory/.env
 
 To create real Sales Orders in the local ERPNext demo:
 
-1. Start ERP with `make up-erp` or `make start`.
-2. Log in at `http://localhost:8080`.
-3. Generate API keys in **Settings -> User -> API Access**.
-4. Add the keys to `virtual-factory/.env`:
+1. Choose fixed API credentials and add the same values to both `erp/.env` and `virtual-factory/.env`.
+2. Start ERP with `make up-erp` or start the full stack with `make start`.
+3. The ERP configurator applies the credentials to the ERPNext `Administrator` user on startup.
 
 ```bash
 ERPNEXT_URL=http://localhost:8080
@@ -214,10 +213,10 @@ ERPNEXT_API_KEY=your_api_key_here
 ERPNEXT_API_SECRET=your_api_secret_here
 ```
 
-5. Restart the simulator:
+4. Restart the simulator if it was already running:
 
 ```bash
-make down-virtual-factory && make up-virtual-factory
+make stop-virtual-factory && make up-virtual-factory-local
 ```
 
 ## API Reference

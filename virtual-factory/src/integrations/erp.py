@@ -169,24 +169,10 @@ class ErpGateway:
             except Exception:
                 pass
             print(f"[erp] Failed to create Sales Order: {error_msg}")
-            return self._mock_order(
-                mes_order_id=mes_order_id,
-                product_id=product_id,
-                quantity=quantity,
-                customer=customer,
-                customer_po=customer_po,
-                delivery_date=delivery_date,
-            ) | {"erp_error": error_msg}
+            return {"success": False, "error": error_msg}
         except requests.exceptions.RequestException as exc:
             print(f"[erp] Connection error: {exc}")
-            return self._mock_order(
-                mes_order_id=mes_order_id,
-                product_id=product_id,
-                quantity=quantity,
-                customer=customer,
-                customer_po=customer_po,
-                delivery_date=delivery_date,
-            ) | {"connection_error": str(exc)}
+            return {"success": False, "error": str(exc)}
 
     def submit_sales_order(self, sales_order_name: str) -> dict[str, Any]:
         if not self.is_configured():

@@ -56,8 +56,12 @@ class OrderService:
             customer_po=customer_po,
             delivery_date=delivery_date,
         )
+        if not erp_result.get("success"):
+            raise RuntimeError(f"Failed to create ERP sales order: {erp_result.get('error', 'unknown error')}")
         if erp_result.get("sales_order") and not erp_result.get("mock"):
-            self.erp.submit_sales_order(erp_result["sales_order"])
+            submit_result = self.erp.submit_sales_order(erp_result["sales_order"])
+            if not submit_result.get("success"):
+                raise RuntimeError(f"Failed to submit ERP sales order: {submit_result.get('error', 'unknown error')}")
 
         scada_path = f"/scada/{order_id}"
         scada_url = f"{self.settings.public_base_url.rstrip('/')}{scada_path}"

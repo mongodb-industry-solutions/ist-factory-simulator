@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from runtime.models import OrderMetadata
 from runtime.registry import RuntimeRegistry
 from services.order_service import OrderService
@@ -30,6 +32,29 @@ class FakeMongo:
 
 class DummyGateway:
     pass
+
+
+class FakeInfluxGateway:
+    def create_mes_order(self, order_id: str, product_id: str, quantity: int) -> str:
+        return "000001"
+
+
+class FailingCreateErpGateway:
+    def create_sales_order(self, **_kwargs):
+        return {"success": False, "error": "ERP unavailable"}
+
+
+class FailingSubmitErpGateway:
+    def create_sales_order(self, **_kwargs):
+        return {
+            "success": True,
+            "sales_order": "SAL-1",
+            "customer": "Demo Customer",
+            "delivery_date": "2026-03-10",
+        }
+
+    def submit_sales_order(self, _sales_order_name: str):
+        return {"success": False, "error": "Submit failed"}
 
 
 def test_list_orders_only_returns_live_runtimes(test_settings):
@@ -113,3 +138,25 @@ def test_list_orders_only_returns_live_runtimes(test_settings):
             },
         ]
     }
+
+
+def test_create_order_raises_when_erp_creation_fails(test_settings):
+    registry = RuntimeRegistry(
+        publish_event=lambda _event: None,
+        publish_state=lambda _state: None,
+    )
+    service = OrderService(test_settings, FakeMongo([]), registry, FakeInfluxGateway(), FailingCreateErpGateway())
+
+    with pytest.raises(RuntimeError, match="Failed to create ERP sales order: ERP unavailable"):
+        service.create_order({"product_id": "1", "quantity": 1, "customer": "Demo Customer"})
+
+
+def test_create_order_raises_when_erp_submit_fails(test_settings):
+    registry = RuntimeRegistry(
+        publish_event=lambda _event: None,
+        publish_state=lambda _state: None,
+    )
+    service = OrderService(test_settings, FakeMongo([]), registry, FakeInfluxGateway(), FailingSubmitErpGateway())
+
+    with pytest.raises(RuntimeError, match="Failed to submit ERP sales order: Submit failed"):
+        service.create_order({"product_id": "1", "quantity": 1, "customer": "Demo Customer"})
