@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>Leafy Factory</title>
-  <link rel="stylesheet" href="/static/prototype.css?v=leafy-6" />
+  <link rel="stylesheet" href="/static/prototype.css?v=leafy-9" />
 </head>
 <body>
   <div class="page-title-bar">
@@ -136,6 +136,62 @@
     <div id="ordersList"></div>
   </div>
 
-  <script src="/static/prototype.js?v=leafy-6"></script>
+  <div class="section">
+    <div class="section-header">
+      <h2>Production Analytics</h2>
+      <button class="btn-icon" onclick="manualRefresh(this, loadMetrics)" title="Refresh" aria-label="Refresh production analytics">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+      </button>
+    </div>
+
+    <div class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card"><div class="kpi-value" id="kpiTotalUnits">-</div><div class="kpi-label">Units Produced</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiYield">-</div><div class="kpi-label">First-Pass Yield</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiCycle">-</div><div class="kpi-label">Avg Cycle Time</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiActiveOrders">-</div><div class="kpi-label">Active Orders</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiAlerts">-</div><div class="kpi-label">Open Alerts</div></div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Throughput (units / hour, today)</h3>
+          <button class="btn-json" onclick="showPipelineModal('throughput')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="throughputChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>First-Pass Yield</h3>
+          <button class="btn-json" onclick="showPipelineModal('yield')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="yieldChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Cycle Time Trend (s)</h3>
+          <button class="btn-json" onclick="showPipelineModal('cycle_time')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="cycleTimeChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Incoming Cell Grade Mix</h3>
+          <button class="btn-json" onclick="showPipelineModal('grade')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="gradeChart"></canvas></div>
+      </div>
+      <div class="chart-card chart-card-wide">
+        <div class="chart-card-header">
+          <h3>Defects by Station</h3>
+          <button class="btn-json" onclick="showPipelineModal('defects')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="defectsChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/prototype.js?v=leafy-9"></script>
 </body>
 </html>

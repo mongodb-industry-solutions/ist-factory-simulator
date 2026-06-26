@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from api.routes.machines import router as machines_router
+from api.routes.metrics import router as metrics_router
 from api.routes.orders import router as orders_router
 from api.routes.scada import router as scada_router
 from api.routes.system import router as system_router
@@ -89,6 +90,7 @@ def create_app(
     app.include_router(system_router)
     app.include_router(orders_router)
     app.include_router(machines_router)
+    app.include_router(metrics_router)
     app.include_router(scada_router)
 
     return app
