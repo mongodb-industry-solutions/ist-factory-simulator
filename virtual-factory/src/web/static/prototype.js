@@ -222,6 +222,10 @@ function updateSliderValue(type) {
     const value = document.getElementById("vibrationSlider").value;
     document.getElementById("vibrationValue").textContent = value;
   }
+}
+
+function commitSliderValue(type) {
+  updateSliderValue(type);
   sendMetrics();
 }
 
@@ -372,10 +376,20 @@ function closeJsonModal() {
   if (modal) modal.remove();
 }
 
+function setDefaultDeliveryDate() {
+  const input = document.getElementById("delivery_date");
+  if (input && !input.value) {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    input.value = new Date(now - offsetMs).toISOString().slice(0, 10);
+  }
+}
+
 setInterval(listOrders, 5000);
 setInterval(loadProductionUnits, 5000);
 setInterval(loadAlerts, 3000);
 
+setDefaultDeliveryDate();
 listOrders();
 loadProductionUnits();
 loadAlerts();

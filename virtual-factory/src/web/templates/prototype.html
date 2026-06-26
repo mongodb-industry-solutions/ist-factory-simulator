@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>Leafy Factory</title>
-  <link rel="stylesheet" href="/static/prototype.css?v=leafy-4" />
+  <link rel="stylesheet" href="/static/prototype.css?v=leafy-5" />
 </head>
 <body>
   <div class="page-title-bar">
@@ -64,13 +64,13 @@
         <div class="slider-container">
           <div class="slider-row">
             <span class="slider-label">Temperature:</span>
-            <input type="range" id="tempSlider" min="0" max="200" value="50" oninput="updateSliderValue('temp')" />
+            <input type="range" id="tempSlider" min="0" max="200" value="50" oninput="updateSliderValue('temp')" onchange="commitSliderValue('temp')" />
             <span class="slider-value" id="tempValue">50</span> C
             <span id="tempStatus" class="status-indicator status-ok"></span>
           </div>
           <div class="slider-row">
             <span class="slider-label">Vibration:</span>
-            <input type="range" id="vibrationSlider" min="0" max="100" value="25" oninput="updateSliderValue('vibration')" />
+            <input type="range" id="vibrationSlider" min="0" max="100" value="25" oninput="updateSliderValue('vibration')" onchange="commitSliderValue('vibration')" />
             <span class="slider-value" id="vibrationValue">25</span> mm/s
             <span id="vibrationStatus" class="status-indicator status-ok"></span>
           </div>
@@ -124,6 +124,6 @@
     <div id="ordersList"></div>
   </div>
 
-  <script src="/static/prototype.js?v=leafy-4"></script>
+  <script src="/static/prototype.js?v=leafy-5"></script>
 </body>
 </html>
