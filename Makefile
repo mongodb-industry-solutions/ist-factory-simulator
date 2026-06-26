@@ -23,6 +23,8 @@ VF_COMPOSE := virtual-factory/docker-compose.yml
 	up-erp up-mes up-virtual-factory-local up-virtual-factory-atlas \
 	stop-erp stop-mes stop-virtual-factory \
 	clear-erp clear-mes clear-virtual-factory \
+	restart restart-local restart-atlas \
+	restart-erp restart-mes restart-virtual-factory restart-virtual-factory-atlas \
 	erp mes virtual-factory
 
 help:
@@ -31,6 +33,8 @@ help:
 	@printf "  make start-atlas          Start ERP, MES, and virtual factory with MongoDB Atlas\n"
 	@printf "  make stop                 Stop all stacks and keep volumes\n"
 	@printf "  make clear                Stop all stacks and remove volumes\n"
+	@printf "  make restart              Restart all stacks (local MongoDB)\n"
+	@printf "  make restart-atlas        Restart all stacks (MongoDB Atlas)\n"
 	@printf "  make up-erp               Start only ERP (alias: make up erp)\n"
 	@printf "  make up-mes               Start only MES (alias: make up mes)\n"
 	@printf "  make up-virtual-factory-local Start only virtual factory locally\n"
@@ -38,6 +42,10 @@ help:
 	@printf "  make stop-erp             Stop only ERP\n"
 	@printf "  make stop-mes             Stop only MES\n"
 	@printf "  make stop-virtual-factory Stop only virtual factory\n"
+	@printf "  make restart-erp          Restart only ERP\n"
+	@printf "  make restart-mes          Restart only MES\n"
+	@printf "  make restart-virtual-factory       Restart only virtual factory (local)\n"
+	@printf "  make restart-virtual-factory-atlas Restart only virtual factory (Atlas)\n"
 	@printf "  make clear-erp            Reset only ERP\n"
 	@printf "  make clear-mes            Reset only MES\n"
 	@printf "  make clear-virtual-factory Reset only virtual factory\n"
@@ -92,3 +100,17 @@ clear-virtual-factory:
 	$(COMPOSE) --project-name "$(VF_PROJECT)" --env-file "$(VF_ENV)" --profile local --profile atlas -f "$(VF_COMPOSE)" down --volumes --remove-orphans
 
 clear: clear-virtual-factory clear-mes clear-erp
+
+restart-erp: stop-erp up-erp
+
+restart-mes: stop-mes up-mes
+
+restart-virtual-factory: stop-virtual-factory up-virtual-factory-local
+
+restart-virtual-factory-atlas: stop-virtual-factory up-virtual-factory-atlas
+
+restart-local: stop start-local
+
+restart-atlas: stop start-atlas
+
+restart: restart-local
