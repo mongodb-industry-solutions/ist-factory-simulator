@@ -146,6 +146,10 @@ class BackgroundWorkers:
         self._order_contexts[simulator_order_id] = context
         return context
 
+    def _order_is_stopped(self, simulator_order_id: str) -> bool:
+        order = self.mongo.orders.find_one({"order_id": simulator_order_id}, {"status": 1})
+        return bool(order and order.get("status") == "stopped")
+
     def _handle_influx_message(self, payload: dict[str, Any], topic: str) -> None:
         if topic.endswith("/state") and payload.get("event_type") == "line_state":
             order_id = payload.get("order_id")
@@ -174,6 +178,9 @@ class BackgroundWorkers:
             return
         context = self._lookup_order_context(simulator_order_id)
         if not context:
+            return
+        if self._order_is_stopped(simulator_order_id):
+            self.influx_gateway.write_order_performance(context, int(context["order_qty"]), state="complete")
             return
         self._write_live_performance(context)
         if station != "Pack EOL Test":

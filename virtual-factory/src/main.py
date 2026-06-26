@@ -53,6 +53,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         if initialize_storage:
             mongo.ensure_indexes()
+            order_service.reconcile_stale_orders()
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         if effective_start_workers:
             workers.start()
