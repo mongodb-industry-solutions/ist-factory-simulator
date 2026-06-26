@@ -385,11 +385,28 @@ function setDefaultDeliveryDate() {
   }
 }
 
-setInterval(listOrders, 5000);
-setInterval(loadProductionUnits, 5000);
-setInterval(loadAlerts, 3000);
+const POLL_INTERVAL_MS = 3000;
+
+async function manualRefresh(button, loader) {
+  if (button) {
+    button.classList.add("spinning");
+  }
+  try {
+    await loader();
+  } finally {
+    if (button) {
+      setTimeout(() => button.classList.remove("spinning"), 500);
+    }
+  }
+}
+
+setInterval(listOrders, POLL_INTERVAL_MS);
+setInterval(loadProductionUnits, POLL_INTERVAL_MS);
+setInterval(loadAlerts, POLL_INTERVAL_MS);
+setInterval(loadMachineEvents, POLL_INTERVAL_MS);
 
 setDefaultDeliveryDate();
 listOrders();
 loadProductionUnits();
 loadAlerts();
+loadMachineEvents();

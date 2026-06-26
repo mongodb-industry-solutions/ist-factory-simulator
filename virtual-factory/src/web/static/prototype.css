@@ -87,6 +87,36 @@ button:focus-visible {
     0 0 0 4px #0498ec;
 }
 
+.btn-icon {
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #00684a;
+  background: #f9fbfa;
+  border-color: #889397;
+}
+
+.btn-icon svg {
+  display: block;
+}
+
+.btn-icon.spinning svg {
+  animation: btn-icon-spin 0.6s linear;
+}
+
+@keyframes btn-icon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .btn-default {
   background: #f9fbfa;
   border-color: #889397;
