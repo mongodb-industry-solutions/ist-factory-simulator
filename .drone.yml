@@ -12,8 +12,20 @@ trigger:
     - erp/**
     - .drone.yml
     - environments/staging-erp.yaml
+    - environments/staging-erp-internal-svc.yaml
 
 steps:
+  # Deploy internal ERP service
+  - name: deploy-erp-internal-service
+    image: sinlead/drone-kubectl
+    settings:
+      kubernetes_server: https://api.staging.corp.mongodb.com
+      kubernetes_token:
+        from_secret: staging_kubernetes_token
+      namespace: industrysolutions
+    commands:
+      - kubectl apply -f environments/staging-erp-internal-svc.yaml
+
   # Build ERP Frontend
   - name: publish-erp-frontend
     image: plugins/kaniko-ecr
@@ -209,8 +221,20 @@ trigger:
     - erp/**
     - .drone.yml
     - environments/production-erp.yaml
+    - environments/production-erp-internal-svc.yaml
 
 steps:
+  # Deploy internal ERP service
+  - name: deploy-erp-internal-service-prod
+    image: sinlead/drone-kubectl
+    settings:
+      kubernetes_server: https://api.prod.corp.mongodb.com
+      kubernetes_token:
+        from_secret: prod_kubernetes_token
+      namespace: industrysolutions
+    commands:
+      - kubectl apply -f environments/production-erp-internal-svc.yaml
+
   # Retrieve image tags from staging using Drone AWS ECR plugin or AWS CLI
   # Since Drone plugins generally pull source code or do distinct tasks, we can use an AWS CLI image to copy tags
   - name: retag-erp-images-for-prod
