@@ -56,8 +56,12 @@ class OrderService:
             customer_po=customer_po,
             delivery_date=delivery_date,
         )
+        if not erp_result.get("success"):
+            raise RuntimeError(f"Failed to create ERP sales order: {erp_result.get('error', 'unknown error')}")
         if erp_result.get("sales_order") and not erp_result.get("mock"):
-            self.erp.submit_sales_order(erp_result["sales_order"])
+            submit_result = self.erp.submit_sales_order(erp_result["sales_order"])
+            if not submit_result.get("success"):
+                raise RuntimeError(f"Failed to submit ERP sales order: {submit_result.get('error', 'unknown error')}")
 
         scada_path = f"/scada/{order_id}"
         scada_url = f"{self.settings.public_base_url.rstrip('/')}{scada_path}"
@@ -134,25 +138,22 @@ class OrderService:
         if not order:
             raise KeyError("Order not found")
         self.registry.stop_order(order_id)
-        mes_order_id = order.get("mes_order_id")
-        product_id = self._normalize_product_id(str(order.get("product_id", "1")))
-        quantity = int(order.get("quantity", 0))
-        if mes_order_id:
-            self.influx.update_mes_order_status(mes_order_id, "complete", quantity, product_id)
-        self.mongo.orders.update_one(
-            {"order_id": order_id},
-            {"$set": {"status": "stopped", "stopped_at": datetime.now(timezone.utc)}},
-        )
-        self.mongo.orders_current.update_one(
-            {"order.order_id": order_id},
-            {"$set": {"order.state": "complete", "updated_at": datetime.now(timezone.utc)}},
-        )
+        mes_order_id = self._finalize_order_completion(order)
         return {"order_id": order_id, "mes_order_id": mes_order_id, "status": "stopped"}
 
     def handle_order_completed(self, order_id: str) -> None:
         order = self.mongo.orders.find_one({"order_id": order_id})
-        if not order or order.get("status") == "stopped":
+        if not order:
             return
+        self._finalize_order_completion(order)
+
+    def _finalize_order_completion(self, order: dict[str, Any]) -> str | None:
+        order_id = str(order.get("order_id", ""))
+        mes_order_id = order.get("mes_order_id")
+        product_id = self._normalize_product_id(str(order.get("product_id", "1")))
+        quantity = int(order.get("quantity", 0))
+        if mes_order_id:
+            self.influx.update_mes_order_status(str(mes_order_id), "complete", quantity, product_id)
         now = datetime.now(timezone.utc)
         self.mongo.orders.update_one(
             {"order_id": order_id},
@@ -162,6 +163,18 @@ class OrderService:
             {"order.order_id": order_id},
             {"$set": {"order.state": "complete", "updated_at": now}},
         )
+        return str(mes_order_id) if mes_order_id else None
+
+    def reconcile_stale_orders(self) -> int:
+        reconciled = 0
+        rows = self.mongo.orders.find({"status": {"$in": ["running", "paused"]}})
+        for order in rows:
+            order_id = order.get("order_id")
+            if not order_id or self.registry.get_runtime(str(order_id)) is not None:
+                continue
+            self._finalize_order_completion(order)
+            reconciled += 1
+        return reconciled
 
     def list_orders(self) -> dict[str, Any]:
         rows = list(

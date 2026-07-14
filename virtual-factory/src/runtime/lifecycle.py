@@ -51,11 +51,6 @@ class BackgroundWorkers:
             topics=[f"{self.settings.mqtt_root}/stations/#", f"{self.settings.mqtt_root}/state"],
             on_message=self._handle_influx_message,
         )
-        self.mqtt_gateway.start_listener(
-            name="aggregator",
-            topics=[f"{self.settings.mqtt_root}/stations/#"],
-            on_message=self._handle_aggregation_message,
-        )
         self.mes_poller.start()
 
     def stop(self) -> None:
@@ -91,6 +86,15 @@ class BackgroundWorkers:
             self.mongo.machine_events.insert_one(doc)
         except Exception as exc:
             print(f"[mongo-consumer] insert error: {exc}")
+            return
+        # Build the production unit only after the triggering event has been
+        # persisted, so the aggregation always sees the full batch (including
+        # this Pack EOL event). Running it on this same listener guarantees the
+        # write-before-read ordering that a separate listener could not.
+        try:
+            self.aggregation_service.handle_station_event(payload)
+        except Exception as exc:
+            print(f"[mongo-consumer] aggregation error: {exc}")
 
     def _handle_order_update(self, payload: dict[str, Any]) -> None:
         order_data = payload.get("order", {})
@@ -102,9 +106,17 @@ class BackgroundWorkers:
             ts = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone(timezone.utc)
         except Exception:
             ts = datetime.now(timezone.utc)
+        # Merge MES-owned fields field-by-field instead of replacing the whole
+        # "order" subdocument. The MES payload does not carry order_id, sales
+        # order or customer data, so a wholesale $set would wipe the fields that
+        # create_order wrote (notably order.order_id, which is the lookup key
+        # used to attach order context to production units).
+        update: dict[str, Any] = {"last_updated": ts}
+        for key, value in order_data.items():
+            update[f"order.{key}"] = value
         self.mongo.orders_current.update_one(
             {"order.id": order_id},
-            {"$set": {"order": order_data, "last_updated": ts}},
+            {"$set": update, "$setOnInsert": {"order.order_id": order_id}},
             upsert=True,
         )
 
@@ -146,6 +158,10 @@ class BackgroundWorkers:
         self._order_contexts[simulator_order_id] = context
         return context
 
+    def _order_is_stopped(self, simulator_order_id: str) -> bool:
+        order = self.mongo.orders.find_one({"order_id": simulator_order_id}, {"status": 1})
+        return bool(order and order.get("status") == "stopped")
+
     def _handle_influx_message(self, payload: dict[str, Any], topic: str) -> None:
         if topic.endswith("/state") and payload.get("event_type") == "line_state":
             order_id = payload.get("order_id")
@@ -175,6 +191,9 @@ class BackgroundWorkers:
         context = self._lookup_order_context(simulator_order_id)
         if not context:
             return
+        if self._order_is_stopped(simulator_order_id):
+            self.influx_gateway.write_order_performance(context, int(context["order_qty"]), state="complete")
+            return
         self._write_live_performance(context)
         if station != "Pack EOL Test":
             return
@@ -200,7 +219,3 @@ class BackgroundWorkers:
                 reason="EOL_FAIL",
                 comment="EOL test fail",
             )
-
-    def _handle_aggregation_message(self, payload: dict[str, Any], topic: str) -> None:
-        del topic
-        self.aggregation_service.handle_station_event(payload)

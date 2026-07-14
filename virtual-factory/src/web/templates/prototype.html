@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>Leafy Factory</title>
-  <link rel="stylesheet" href="/static/prototype.css?v=leafy-4" />
+  <link rel="stylesheet" href="/static/prototype.css?v=leafy-10" />
 </head>
 <body>
   <div class="page-title-bar">
@@ -41,7 +41,7 @@
           <input type="date" id="delivery_date" value="" />
         </div>
 
-        <button class="btn-primary start top-gap" onclick="createOrder()">Start Simulator</button>
+        <button id="startSimulatorBtn" class="btn-primary start top-gap" onclick="createOrder()">Start Simulator</button>
         <div class="output" id="createOutput"></div>
       </div>
 
@@ -64,13 +64,13 @@
         <div class="slider-container">
           <div class="slider-row">
             <span class="slider-label">Temperature:</span>
-            <input type="range" id="tempSlider" min="0" max="200" value="50" oninput="updateSliderValue('temp')" />
+            <input type="range" id="tempSlider" min="0" max="200" value="50" oninput="updateSliderValue('temp')" onchange="commitSliderValue('temp')" />
             <span class="slider-value" id="tempValue">50</span> C
             <span id="tempStatus" class="status-indicator status-ok"></span>
           </div>
           <div class="slider-row">
             <span class="slider-label">Vibration:</span>
-            <input type="range" id="vibrationSlider" min="0" max="100" value="25" oninput="updateSliderValue('vibration')" />
+            <input type="range" id="vibrationSlider" min="0" max="100" value="25" oninput="updateSliderValue('vibration')" onchange="commitSliderValue('vibration')" />
             <span class="slider-value" id="vibrationValue">25</span> mm/s
             <span id="vibrationStatus" class="status-indicator status-ok"></span>
           </div>
@@ -82,14 +82,23 @@
 
     <div class="col">
       <div class="section right-stack-card">
-        <h2>Alerts</h2>
-        <button class="btn-default" onclick="loadAlerts()">Refresh Alerts</button>
+        <div class="section-header">
+          <h2>Alerts</h2>
+          <button class="btn-icon" onclick="manualRefresh(this, loadAlerts)" title="Refresh" aria-label="Refresh alerts">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </button>
+        </div>
         <div id="alertsList"></div>
       </div>
 
       <div class="section right-stack-card">
-        <h2>Machine Events</h2>
-        <select id="station_name">
+        <div class="section-header">
+          <h2>Machine Events</h2>
+          <button class="btn-icon" onclick="manualRefresh(this, loadMachineEvents)" title="Refresh" aria-label="Refresh machine events">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </button>
+        </div>
+        <select id="station_name" onchange="loadMachineEvents()">
           <option value="">All Stations</option>
           <option value="Cell Screening">Cell Screening</option>
           <option value="Tab Processing">Tab Processing</option>
@@ -102,14 +111,15 @@
           <option value="Helium Leak Test">Helium Leak Test</option>
           <option value="Pack EOL Test">Pack EOL Test</option>
         </select>
-        <button class="btn-default" onclick="loadMachineEvents()">Load Events</button>
         <div class="output" id="eventsOutput"></div>
       </div>
 
       <div class="section right-stack-card">
         <div class="section-header">
           <h2>Recent Production Units</h2>
-          <button class="btn-default" onclick="loadProductionUnits()">Refresh Units</button>
+          <button class="btn-icon" onclick="manualRefresh(this, loadProductionUnits)" title="Refresh" aria-label="Refresh production units">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </button>
         </div>
         <div id="productionUnitsList"></div>
       </div>
@@ -119,11 +129,69 @@
   <div class="section">
     <div class="section-header">
       <h2>All Active Orders</h2>
-      <button class="btn-default" onclick="listOrders()">Refresh List</button>
+      <button class="btn-icon" onclick="manualRefresh(this, listOrders)" title="Refresh" aria-label="Refresh active orders">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+      </button>
     </div>
     <div id="ordersList"></div>
   </div>
 
-  <script src="/static/prototype.js?v=leafy-4"></script>
+  <div class="section">
+    <div class="section-header">
+      <h2>Production Analytics</h2>
+      <button class="btn-icon" onclick="manualRefresh(this, loadMetrics)" title="Refresh" aria-label="Refresh production analytics">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+      </button>
+    </div>
+
+    <div class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card"><div class="kpi-value" id="kpiTotalUnits">-</div><div class="kpi-label">Units Produced</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiYield">-</div><div class="kpi-label">First-Pass Yield</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiCycle">-</div><div class="kpi-label">Avg Cycle Time</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiActiveOrders">-</div><div class="kpi-label">Active Orders</div></div>
+      <div class="kpi-card"><div class="kpi-value" id="kpiAlerts">-</div><div class="kpi-label">Open Alerts</div></div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Throughput (units / hour, today)</h3>
+          <button class="btn-json" onclick="showPipelineModal('throughput')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="throughputChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>First-Pass Yield</h3>
+          <button class="btn-json" onclick="showPipelineModal('yield')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="yieldChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Cycle Time Trend (s)</h3>
+          <button class="btn-json" onclick="showPipelineModal('cycle_time')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="cycleTimeChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <h3>Incoming Cell Grade Mix</h3>
+          <button class="btn-json" onclick="showPipelineModal('grade')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="gradeChart"></canvas></div>
+      </div>
+      <div class="chart-card chart-card-wide">
+        <div class="chart-card-header">
+          <h3>Defects by Station</h3>
+          <button class="btn-json" onclick="showPipelineModal('defects')" title="View aggregation pipeline">{ }</button>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="defectsChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/prototype.js?v=leafy-10"></script>
 </body>
 </html>

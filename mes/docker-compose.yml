@@ -128,6 +128,8 @@ services:
       <<: [*common-postgres-variables, *common-influx-variables]
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?set in mes/.env}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in mes/.env}
+      GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS_ENABLED:-true}
+      GF_AUTH_ANONYMOUS_ORG_ROLE: ${GRAFANA_ANONYMOUS_ORG_ROLE:-Viewer}
     depends_on:
       configurator:
         condition: service_completed_successfully

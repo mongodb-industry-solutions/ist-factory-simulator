@@ -33,7 +33,7 @@ env:
   FACTORY_AREA: Area
   FACTORY_LINE: Line
 
-  ERPNEXT_URL: http://factory-simulator-erp:8080
+  ERPNEXT_URL: http://factory-simulator-erp-internal:8080
 
   ERP_WEB_URL: https://factory-simulator-erp.industrysolutions.staging.corp.mongodb.com
   MES_WEB_URL: https://factory-simulator-mes.industrysolutions.staging.corp.mongodb.com
@@ -42,6 +42,8 @@ envSecrets:
   MONGO_URI: factory-simulator
   INFLUXDB_USER_PASSWORD: factory-simulator
   LIBRE_PG_PASS: factory-simulator
+  ERPNEXT_API_KEY: factory-simulator
+  ERPNEXT_API_SECRET: factory-simulator
 
 image:
   repository: 795250896452.dkr.ecr.us-east-1.amazonaws.com/industrysolutions/factory-simulator

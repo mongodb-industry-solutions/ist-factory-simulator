@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -14,6 +15,8 @@ ERPNEXT_COMPANY = "EV Battery Maker"
 ERPNEXT_WAREHOUSE = "Stores - EV"
 ERPNEXT_PRICE_LIST = "Standard Selling"
 ERPNEXT_CURRENCY = "CAD"
+ERPNEXT_RETRY_ATTEMPTS = 12
+ERPNEXT_RETRY_DELAY_SEC = 5
 
 PRODUCT_MAP = {
     "1": {"item_code": "EV-PM-4C-S", "item_name": "EV Battery Module 4-Cell Series", "rate": 550.00},
@@ -35,6 +38,26 @@ class ErpGateway:
 
     def is_configured(self) -> bool:
         return bool(self.settings.erpnext_api_key and self.settings.erpnext_api_secret)
+
+    @staticmethod
+    def _is_retryable_auth_response(response: requests.Response) -> bool:
+        return response.status_code in {401, 403} and "AuthenticationError" in response.text
+
+    def _request(self, method: str, url: str, **kwargs) -> requests.Response:
+        last_attempt = ERPNEXT_RETRY_ATTEMPTS - 1
+        for attempt in range(ERPNEXT_RETRY_ATTEMPTS):
+            try:
+                response = requests.request(method, url, **kwargs)
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+                if attempt == last_attempt:
+                    raise
+                time.sleep(ERPNEXT_RETRY_DELAY_SEC)
+                continue
+            if self._is_retryable_auth_response(response) and attempt < last_attempt:
+                time.sleep(ERPNEXT_RETRY_DELAY_SEC)
+                continue
+            return response
+        raise RuntimeError("unreachable ERPNext retry state")
 
     def _mock_order(
         self,
@@ -69,7 +92,8 @@ class ErpGateway:
                 "customer_name": customer_name,
             }
         try:
-            response = requests.get(
+            response = self._request(
+                "GET",
                 f"{self.settings.erpnext_url}/api/resource/Customer/{quote(customer_name)}",
                 headers=self._headers(),
                 timeout=10,
@@ -80,7 +104,8 @@ class ErpGateway:
         except requests.exceptions.RequestException:
             pass
         try:
-            response = requests.post(
+            response = self._request(
+                "POST",
                 f"{self.settings.erpnext_url}/api/resource/Customer",
                 json={"doctype": "Customer", "customer_name": customer_name, "customer_type": "Company"},
                 headers=self._headers(),
@@ -140,7 +165,8 @@ class ErpGateway:
             ],
         }
         try:
-            response = requests.post(
+            response = self._request(
+                "POST",
                 f"{self.settings.erpnext_url}/api/resource/Sales%20Order",
                 json=payload,
                 headers=self._headers(),
@@ -169,30 +195,17 @@ class ErpGateway:
             except Exception:
                 pass
             print(f"[erp] Failed to create Sales Order: {error_msg}")
-            return self._mock_order(
-                mes_order_id=mes_order_id,
-                product_id=product_id,
-                quantity=quantity,
-                customer=customer,
-                customer_po=customer_po,
-                delivery_date=delivery_date,
-            ) | {"erp_error": error_msg}
+            return {"success": False, "error": error_msg}
         except requests.exceptions.RequestException as exc:
             print(f"[erp] Connection error: {exc}")
-            return self._mock_order(
-                mes_order_id=mes_order_id,
-                product_id=product_id,
-                quantity=quantity,
-                customer=customer,
-                customer_po=customer_po,
-                delivery_date=delivery_date,
-            ) | {"connection_error": str(exc)}
+            return {"success": False, "error": str(exc)}
 
     def submit_sales_order(self, sales_order_name: str) -> dict[str, Any]:
         if not self.is_configured():
             return {"success": True, "mock": True}
         try:
-            response = requests.put(
+            response = self._request(
+                "PUT",
                 f"{self.settings.erpnext_url}/api/resource/Sales%20Order/{quote(sales_order_name)}",
                 json={"docstatus": 1},
                 headers=self._headers(),

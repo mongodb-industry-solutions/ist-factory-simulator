@@ -41,6 +41,8 @@ def test_settings(tmp_path: Path) -> Settings:
         erpnext_url="http://localhost:8080",
         erpnext_api_key="",
         erpnext_api_secret="",
+        erp_web_url="http://localhost:8080",
+        mes_web_url="http://localhost:3000",
         enable_background_workers=False,
         data_dir=tmp_path / "data",
         templates_dir=package_dir / "web" / "templates",

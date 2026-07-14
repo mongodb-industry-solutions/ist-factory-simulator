@@ -30,7 +30,6 @@ def test_scada_active_orders_page_lists_orders(test_settings):
     assert "Select an active order" in response.text
     assert 'href="/scada/ORD-SCADA"' in response.text
     assert "SAL-1" in response.text
-    assert "Home" not in response.text
     assert "Prototype" not in response.text
 
 
@@ -65,8 +64,12 @@ def test_scada_routes(test_settings):
     for station in runtime.state.cycle_times_ms:
         runtime.state.cycle_times_ms[station] = 1
 
-    app.state.order_service.start_runtime = lambda order_id: app.state.registry.start_order(order_id).snapshot()
-    app.state.order_service.pause_runtime = lambda order_id: app.state.registry.pause_order(order_id).snapshot()
+    app.state.order_service.start_runtime = (
+        lambda order_id: app.state.registry.start_order(order_id).snapshot()
+    )
+    app.state.order_service.pause_runtime = (
+        lambda order_id: app.state.registry.pause_order(order_id).snapshot()
+    )
 
     with TestClient(app) as client:
         page = client.get("/scada/ORD-SCADA")

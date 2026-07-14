@@ -34,12 +34,30 @@ function formatCycleTime(value) {
   return `${seconds.toFixed(1)}s`;
 }
 
+let isCreatingOrder = false;
+
 async function createOrder() {
+  if (isCreatingOrder) {
+    return;
+  }
+
   const product_id = document.getElementById("product_id").value;
   const quantity = parseInt(document.getElementById("quantity").value, 10);
   const customer = document.getElementById("customer").value;
   const customer_po = document.getElementById("customer_po").value;
   const delivery_date = document.getElementById("delivery_date").value;
+
+  const button = document.getElementById("startSimulatorBtn");
+  const originalLabel = button ? button.innerHTML : "";
+
+  isCreatingOrder = true;
+  if (button) {
+    button.disabled = true;
+    button.classList.add("btn-loading");
+    button.innerHTML = '<span class="btn-spinner"></span>Starting Simulator…';
+  }
+  document.getElementById("createOutput").textContent =
+    "Creating order… this can take a few seconds while the ERP sales order is created.";
 
   try {
     const response = await fetch(apiUrl("/api/orders/create"), {
@@ -65,6 +83,13 @@ async function createOrder() {
     }
   } catch (error) {
     document.getElementById("createOutput").textContent = "Error: " + error;
+  } finally {
+    isCreatingOrder = false;
+    if (button) {
+      button.disabled = false;
+      button.classList.remove("btn-loading");
+      button.innerHTML = originalLabel;
+    }
   }
 }
 
@@ -222,6 +247,10 @@ function updateSliderValue(type) {
     const value = document.getElementById("vibrationSlider").value;
     document.getElementById("vibrationValue").textContent = value;
   }
+}
+
+function commitSliderValue(type) {
+  updateSliderValue(type);
   sendMetrics();
 }
 
@@ -342,10 +371,7 @@ async function loadMachineEvents() {
   }
 }
 
-function showUnitJson(index) {
-  const unit = productionUnitsData[index];
-  if (!unit) return;
-
+function openJsonModal(title, payload) {
   const existing = document.getElementById("jsonModal");
   if (existing) existing.remove();
 
@@ -355,10 +381,10 @@ function showUnitJson(index) {
   overlay.innerHTML = `
     <div class="modal-content">
       <div class="modal-header">
-        <strong>Production Unit JSON</strong>
+        <strong>${escapeHtml(title)}</strong>
         <button class="btn-default modal-close" onclick="closeJsonModal()">&times;</button>
       </div>
-      <pre class="modal-body">${escapeHtml(JSON.stringify(unit, null, 2))}</pre>
+      <pre class="modal-body">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
     </div>
   `;
   overlay.addEventListener("click", (e) => {
@@ -367,15 +393,183 @@ function showUnitJson(index) {
   document.body.appendChild(overlay);
 }
 
+function showUnitJson(index) {
+  const unit = productionUnitsData[index];
+  if (!unit) return;
+  openJsonModal("Production Unit JSON", unit);
+}
+
+function showPipelineModal(key) {
+  const pipeline = metricsPipelines[key];
+  if (!pipeline) {
+    openJsonModal("Aggregation Pipeline", { info: "Pipeline not loaded yet. Refresh analytics and try again." });
+    return;
+  }
+  openJsonModal(`Aggregation Pipeline - db.${metricsPipelines.collection || "production_units"}.aggregate()`, pipeline);
+}
+
 function closeJsonModal() {
   const modal = document.getElementById("jsonModal");
   if (modal) modal.remove();
 }
 
-setInterval(listOrders, 5000);
-setInterval(loadProductionUnits, 5000);
-setInterval(loadAlerts, 3000);
+function setDefaultDeliveryDate() {
+  const input = document.getElementById("delivery_date");
+  if (input && !input.value) {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    input.value = new Date(now - offsetMs).toISOString().slice(0, 10);
+  }
+}
 
+const metricsCharts = {};
+let metricsPipelines = {};
+
+function chartBaseOptions(showLegend) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    // Animations are disabled so the 3s auto-refresh updates data in place
+    // instead of re-animating (no spinning doughnuts / growing bars each tick).
+    animation: false,
+    animations: { colors: false, x: false, y: false },
+    transitions: { active: { animation: { duration: 0 } } },
+    plugins: { legend: { display: !!showLegend, position: "bottom" } },
+  };
+}
+
+function shortTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value ?? "");
+  }
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function upsertChart(canvasId, config) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) {
+    return;
+  }
+  const existing = metricsCharts[canvasId];
+  if (existing) {
+    existing.data = config.data;
+    existing.update("none");
+  } else {
+    metricsCharts[canvasId] = new Chart(canvas, config);
+  }
+}
+
+async function loadMetrics() {
+  if (typeof Chart === "undefined") {
+    return;
+  }
+
+  try {
+    const response = await fetch(apiUrl("/api/metrics/overview?limit=100"));
+    const data = await response.json();
+
+    metricsPipelines = data.pipelines || {};
+
+    const kpis = data.kpis || {};
+    document.getElementById("kpiTotalUnits").textContent = kpis.total_units ?? 0;
+    document.getElementById("kpiYield").textContent = `${kpis.first_pass_yield ?? 0}%`;
+    document.getElementById("kpiCycle").textContent = `${kpis.avg_cycle_time_sec ?? 0}s`;
+    document.getElementById("kpiActiveOrders").textContent = kpis.active_orders ?? 0;
+    document.getElementById("kpiAlerts").textContent = kpis.open_alerts ?? 0;
+
+    const throughput = data.throughput || [];
+    upsertChart("throughputChart", {
+      type: "bar",
+      data: {
+        labels: throughput.map((point) => shortTime(point.bucket)),
+        datasets: [{ label: "Units", data: throughput.map((point) => point.count), backgroundColor: "#00684a" }],
+      },
+      options: chartBaseOptions(false),
+    });
+
+    const yieldData = data.yield || { pass: 0, fail: 0 };
+    upsertChart("yieldChart", {
+      type: "doughnut",
+      data: {
+        labels: ["Pass", "Fail"],
+        datasets: [{ data: [yieldData.pass || 0, yieldData.fail || 0], backgroundColor: ["#00ed64", "#db3030"] }],
+      },
+      options: chartBaseOptions(true),
+    });
+
+    const trend = data.cycle_time_trend || [];
+    upsertChart("cycleTimeChart", {
+      type: "line",
+      data: {
+        labels: trend.map((point) => point.label),
+        datasets: [
+          {
+            label: "Cycle time (s)",
+            data: trend.map((point) => point.cycle_time_sec),
+            borderColor: "#016bf8",
+            backgroundColor: "rgba(1, 107, 248, 0.15)",
+            fill: true,
+            tension: 0.3,
+          },
+        ],
+      },
+      options: chartBaseOptions(false),
+    });
+
+    const grade = data.grade_distribution || {};
+    upsertChart("gradeChart", {
+      type: "doughnut",
+      data: {
+        labels: ["A", "B", "C", "Reject"],
+        datasets: [
+          {
+            data: [grade.A || 0, grade.B || 0, grade.C || 0, grade.Reject || 0],
+            backgroundColor: ["#00ed64", "#ffec9e", "#ffa600", "#db3030"],
+          },
+        ],
+      },
+      options: chartBaseOptions(true),
+    });
+
+    const defects = data.defects_by_station || [];
+    upsertChart("defectsChart", {
+      type: "bar",
+      data: {
+        labels: defects.map((entry) => entry.station),
+        datasets: [{ label: "Defects", data: defects.map((entry) => entry.defects), backgroundColor: "#db3030" }],
+      },
+      options: chartBaseOptions(false),
+    });
+  } catch (error) {
+    console.error("metrics error:", error);
+  }
+}
+
+const POLL_INTERVAL_MS = 3000;
+
+async function manualRefresh(button, loader) {
+  if (button) {
+    button.classList.add("spinning");
+  }
+  try {
+    await loader();
+  } finally {
+    if (button) {
+      setTimeout(() => button.classList.remove("spinning"), 500);
+    }
+  }
+}
+
+setInterval(listOrders, POLL_INTERVAL_MS);
+setInterval(loadProductionUnits, POLL_INTERVAL_MS);
+setInterval(loadAlerts, POLL_INTERVAL_MS);
+setInterval(loadMachineEvents, POLL_INTERVAL_MS);
+setInterval(loadMetrics, POLL_INTERVAL_MS);
+
+setDefaultDeliveryDate();
 listOrders();
 loadProductionUnits();
 loadAlerts();
+loadMachineEvents();
+loadMetrics();

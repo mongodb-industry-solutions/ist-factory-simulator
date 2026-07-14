@@ -87,6 +87,70 @@ button:focus-visible {
     0 0 0 4px #0498ec;
 }
 
+button:disabled,
+button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+button:disabled:hover,
+button[disabled]:hover {
+  box-shadow: none;
+}
+
+.btn-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: btn-spin 0.6s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-icon {
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #00684a;
+  background: #f9fbfa;
+  border-color: #889397;
+}
+
+.btn-icon svg {
+  display: block;
+}
+
+.btn-icon.spinning svg {
+  animation: btn-icon-spin 0.6s linear;
+}
+
+@keyframes btn-icon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .btn-default {
   background: #f9fbfa;
   border-color: #889397;
@@ -405,4 +469,76 @@ input[type="range"] {
   background: #f8fafc;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi-card {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f9fbfa;
+  text-align: center;
+}
+
+.kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: #00684a;
+  line-height: 1.2;
+}
+
+.kpi-label {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #5c6c75;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.chart-card {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.chart-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chart-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #001e2b;
+}
+
+.chart-card-header h3 {
+  margin: 0;
+}
+
+.chart-card-wide {
+  grid-column: 1 / -1;
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  height: 240px;
 }
