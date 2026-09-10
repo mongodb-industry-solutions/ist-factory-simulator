@@ -264,9 +264,6 @@ async function sendMetrics() {
   const tempThreshold = parseInt(document.getElementById("tempThreshold").value, 10);
   const vibrationThreshold = parseInt(document.getElementById("vibrationThreshold").value, 10);
 
-  updateStatusIndicator("tempStatus", temperature, tempThreshold);
-  updateStatusIndicator("vibrationStatus", vibration, vibrationThreshold);
-
   try {
     const response = await fetch(apiUrl("/api/machines/laser-welding/metrics"), {
       method: "POST",
@@ -279,8 +276,11 @@ async function sendMetrics() {
     });
     const data = await response.json();
 
-    let output = `Temperature: ${temperature} C (threshold: ${tempThreshold} C)\n`;
-    output += `Vibration: ${vibration} mm/s (threshold: ${vibrationThreshold} mm/s)\n\n`;
+    updateStatusIndicator("tempStatus", data.temperature, tempThreshold);
+    updateStatusIndicator("vibrationStatus", data.vibration, vibrationThreshold);
+
+    let output = `Temperature: ${data.temperature} C (setpoint: ${temperature} C, threshold: ${tempThreshold} C)\n`;
+    output += `Vibration: ${data.vibration} mm/s (setpoint: ${vibration} mm/s, threshold: ${vibrationThreshold} mm/s)\n\n`;
 
     if (data.alerts_generated && data.alerts_generated.length > 0) {
       output += "ALERTS GENERATED: " + data.alerts_generated.join(", ");

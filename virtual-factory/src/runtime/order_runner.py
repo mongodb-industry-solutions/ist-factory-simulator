@@ -21,6 +21,7 @@ from simulation.stations import (
 
 PublishCallback = Callable[[dict], None]
 CompletionCallback = Callable[[str], None]
+QualityCallback = Callable[[str], bool]
 
 
 class OrderRunner:
@@ -31,11 +32,13 @@ class OrderRunner:
         publish_event: PublishCallback,
         publish_state: PublishCallback,
         on_order_completed: CompletionCallback | None = None,
+        laser_welding_quality_ok: QualityCallback | None = None,
     ) -> None:
         self.runtime = runtime
         self._publish_event = publish_event
         self._publish_state = publish_state
         self._on_order_completed = on_order_completed
+        self._laser_welding_quality_ok = laser_welding_quality_ok or (lambda _order_id: True)
 
     def set_completion_callback(self, callback: CompletionCallback | None) -> None:
         self._on_order_completed = callback
@@ -190,6 +193,14 @@ class OrderRunner:
                 self.runtime.state.current_stack_inflight = False
                 self.runtime.state.completed_this_cycle = True
             lineage = list(self.runtime.state.current_stack_cell_ids)
+        if name == "Laser Tab Welding":
+            metrics = dict(metrics)
+            critical_sensor_alert = not self._laser_welding_quality_ok(
+                self.runtime.metadata.order_id
+            )
+            metrics["critical_sensor_alert"] = critical_sensor_alert
+            if critical_sensor_alert:
+                metrics["weld_ok"] = False
         if lineage:
             metrics = dict(metrics)
             metrics["cell_ids"] = lineage

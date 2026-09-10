@@ -80,6 +80,7 @@ class AggregationService:
                     "laser_power_w": metrics.get("laser_power_w"),
                     "weld_points": metrics.get("weld_points"),
                     "weld_ok": metrics.get("weld_ok"),
+                    "critical_sensor_alert": metrics.get("critical_sensor_alert", False),
                 }
             elif station == "Ultrasonic Busbar Welding":
                 process["busbar_welding"] = {
@@ -126,13 +127,17 @@ class AggregationService:
                     "passed": metrics.get("pass"),
                 }
 
+        eol_passed = bool(process.get("eol_test", {}).get("passed"))
+        critical_sensor_alert = bool(
+            process.get("laser_welding", {}).get("critical_sensor_alert", False)
+        )
         return {
             "started_at": started_at,
             "completed_at": completed_at,
             "cycle_time_sec": (completed_at - started_at).total_seconds(),
             "cells": cells,
             "process": process,
-            "final_status": "pass" if process.get("eol_test", {}).get("passed") else "fail",
+            "final_status": "pass" if eol_passed and not critical_sensor_alert else "fail",
             "event_ids": [row["event_id"] for row in events],
         }
 

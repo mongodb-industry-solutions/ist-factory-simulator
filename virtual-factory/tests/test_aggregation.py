@@ -108,3 +108,25 @@ def test_create_production_unit_uses_order_and_batch():
     assert unit["order"]["order_id"] == "ORD-1"
     assert unit["batch_id"] == 1
     assert unit["final_status"] == "pass"
+
+    machine_events.rows.append(
+        {
+            "event_id": "4",
+            "station": "Laser Tab Welding",
+            "order_id": "ORD-1",
+            "batch_id": 1,
+            "ts": datetime(2026, 3, 7, 10, 1, 30, tzinfo=timezone.utc),
+            "metrics": {
+                "laser_power_w": 500,
+                "weld_points": 6,
+                "weld_ok": False,
+                "critical_sensor_alert": True,
+            },
+        }
+    )
+
+    failed_unit = service.create_production_unit("ORD-1", 1)
+
+    assert failed_unit is not None
+    assert failed_unit["final_status"] == "fail"
+    assert failed_unit["process"]["laser_welding"]["critical_sensor_alert"] is True
