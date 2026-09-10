@@ -13,6 +13,7 @@ def test_runtime_registry_runs_order():
     registry = RuntimeRegistry(
         publish_event=published_events.append,
         publish_state=published_states.append,
+        laser_welding_quality_ok=lambda _order_id: False,
     )
     runtime = registry.register(
         OrderMetadata(
@@ -34,6 +35,11 @@ def test_runtime_registry_runs_order():
     assert published_states
     assert published_states[0]["status"] == "running"
     assert published_events
+    laser_event = next(
+        event for event in published_events if event["station"] == "Laser Tab Welding"
+    )
+    assert laser_event["metrics"]["critical_sensor_alert"] is True
+    assert laser_event["metrics"]["weld_ok"] is False
     assert runtime.snapshot()["batch_id"] >= 1
 
     registry.stop_order("ORD-TEST")

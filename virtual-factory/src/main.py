@@ -37,12 +37,13 @@ def create_app(
     mqtt_gateway = MqttGateway(settings)
     influx_gateway = InfluxGateway(settings)
     erp_gateway = ErpGateway(settings)
+    machine_service = MachineService(mongo)
     registry = RuntimeRegistry(
         publish_event=mqtt_gateway.publish_event,
         publish_state=mqtt_gateway.publish_state,
+        laser_welding_quality_ok=machine_service.laser_welding_quality_ok,
     )
     aggregation_service = AggregationService(mongo)
-    machine_service = MachineService(mongo)
     alert_service = AlertService(machine_service)
     order_service = OrderService(settings, mongo, registry, influx_gateway, erp_gateway)
     registry.set_on_order_completed(order_service.handle_order_completed)

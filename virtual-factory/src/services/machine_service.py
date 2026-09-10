@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from datetime import datetime, timezone
 from typing import Any
 
@@ -7,8 +8,14 @@ from integrations.mongo import MongoStore, serialize_document
 
 
 class MachineService:
-    def __init__(self, mongo: MongoStore) -> None:
+    def __init__(self, mongo: MongoStore, rng: random.Random | None = None) -> None:
         self.mongo = mongo
+        self._rng = rng or random.Random()
+
+    def _sensor_reading(self, setpoint: float, *, minimum_span: float) -> float:
+        """Return a slightly noisy reading centred on the configured value."""
+        span = max(abs(setpoint) * 0.02, minimum_span)
+        return round(max(0.0, self._rng.uniform(setpoint - span, setpoint + span)), 2)
 
     def set_laser_welding_thresholds(self, order_id: str, temperature_threshold: float, vibration_threshold: float) -> dict[str, Any]:
         self.mongo.thresholds.update_one(
@@ -21,6 +28,8 @@ class MachineService:
                     "vibration_threshold": vibration_threshold,
                     "temperature_alert_active": False,
                     "vibration_alert_active": False,
+                    "temperature_critical_active": False,
+                    "vibration_critical_active": False,
                     "updated_at": datetime.now(timezone.utc),
                 }
             },
@@ -48,14 +57,22 @@ class MachineService:
         if not thresholds:
             raise LookupError("No thresholds set for this order. Call /api/machines/laser-welding/thresholds first")
 
+        temperature = self._sensor_reading(temperature, minimum_span=0.5)
+        vibration = self._sensor_reading(vibration, minimum_span=0.2)
         temp_threshold = thresholds.get("temperature_threshold", 100)
         vibration_threshold = thresholds.get("vibration_threshold", 50)
         temp_alert_active = thresholds.get("temperature_alert_active", False)
         vibration_alert_active = thresholds.get("vibration_alert_active", False)
+        temp_critical_active = thresholds.get("temperature_critical_active", False)
+        vibration_critical_active = thresholds.get("vibration_critical_active", False)
+        temp_exceeded = temperature > temp_threshold
+        vibration_exceeded = vibration > vibration_threshold
+        temp_critical = temp_exceeded and temperature >= temp_threshold * 1.5
+        vibration_critical = vibration_exceeded and vibration >= vibration_threshold * 1.5
 
         now = datetime.now(timezone.utc)
         alerts_generated: list[str] = []
-        if temperature > temp_threshold and not temp_alert_active:
+        if temp_exceeded and (not temp_alert_active or (temp_critical and not temp_critical_active)):
             self.mongo.alerts.insert_one(
                 {
                     "order_id": order_id,
@@ -64,22 +81,15 @@ class MachineService:
                     "value": temperature,
                     "threshold": temp_threshold,
                     "status": "anomaly",
-                    "severity": "warning" if temperature < temp_threshold * 1.5 else "critical",
+                    "severity": "critical" if temp_critical else "warning",
                     "timestamp": now,
                 }
             )
-            self.mongo.thresholds.update_one(
-                {"order_id": order_id, "machine": "Laser Tab Welding"},
-                {"$set": {"temperature_alert_active": True}},
-            )
             alerts_generated.append("temperature")
-        elif temperature <= temp_threshold and temp_alert_active:
-            self.mongo.thresholds.update_one(
-                {"order_id": order_id, "machine": "Laser Tab Welding"},
-                {"$set": {"temperature_alert_active": False}},
-            )
 
-        if vibration > vibration_threshold and not vibration_alert_active:
+        if vibration_exceeded and (
+            not vibration_alert_active or (vibration_critical and not vibration_critical_active)
+        ):
             self.mongo.alerts.insert_one(
                 {
                     "order_id": order_id,
@@ -88,29 +98,45 @@ class MachineService:
                     "value": vibration,
                     "threshold": vibration_threshold,
                     "status": "anomaly",
-                    "severity": "warning" if vibration < vibration_threshold * 1.5 else "critical",
+                    "severity": "critical" if vibration_critical else "warning",
                     "timestamp": now,
                 }
             )
-            self.mongo.thresholds.update_one(
-                {"order_id": order_id, "machine": "Laser Tab Welding"},
-                {"$set": {"vibration_alert_active": True}},
-            )
             alerts_generated.append("vibration")
-        elif vibration <= vibration_threshold and vibration_alert_active:
-            self.mongo.thresholds.update_one(
-                {"order_id": order_id, "machine": "Laser Tab Welding"},
-                {"$set": {"vibration_alert_active": False}},
-            )
+
+        self.mongo.thresholds.update_one(
+            {"order_id": order_id, "machine": "Laser Tab Welding"},
+            {
+                "$set": {
+                    "temperature_alert_active": temp_exceeded,
+                    "vibration_alert_active": vibration_exceeded,
+                    "temperature_critical_active": temp_critical,
+                    "vibration_critical_active": vibration_critical,
+                }
+            },
+        )
 
         return {
             "order_id": order_id,
             "temperature": temperature,
             "vibration": vibration,
             "alerts_generated": alerts_generated,
-            "temperature_alert_active": temperature > temp_threshold,
-            "vibration_alert_active": vibration > vibration_threshold,
+            "temperature_alert_active": temp_exceeded,
+            "vibration_alert_active": vibration_exceeded,
+            "temperature_critical_active": temp_critical,
+            "vibration_critical_active": vibration_critical,
         }
+
+    def laser_welding_quality_ok(self, order_id: str) -> bool:
+        thresholds = self.mongo.thresholds.find_one(
+            {"order_id": order_id, "machine": "Laser Tab Welding"}
+        )
+        if not thresholds:
+            return True
+        return not (
+            thresholds.get("temperature_critical_active", False)
+            or thresholds.get("vibration_critical_active", False)
+        )
 
     def get_machine_events(self, *, order_id: str | None, station: str | None, limit: int) -> dict[str, Any]:
         query: dict[str, Any] = {}
