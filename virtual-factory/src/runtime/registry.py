@@ -14,10 +14,12 @@ class RuntimeRegistry:
         publish_event: Callable[[dict], None],
         publish_state: Callable[[dict], None],
         on_order_completed: Callable[[str], None] | None = None,
+        laser_welding_quality_ok: Callable[[str], bool] | None = None,
     ) -> None:
         self._publish_event = publish_event
         self._publish_state = publish_state
         self._on_order_completed = on_order_completed
+        self._laser_welding_quality_ok = laser_welding_quality_ok
         self._lock = threading.Lock()
         self._runtimes: dict[str, OrderRuntime] = {}
         self._runners: dict[str, OrderRunner] = {}
@@ -34,6 +36,7 @@ class RuntimeRegistry:
             publish_event=self._publish_event,
             publish_state=self._publish_state,
             on_order_completed=self._on_order_completed,
+            laser_welding_quality_ok=self._laser_welding_quality_ok,
         )
         with self._lock:
             self._runtimes[metadata.order_id] = runtime
