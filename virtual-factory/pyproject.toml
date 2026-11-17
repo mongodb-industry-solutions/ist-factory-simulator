@@ -12,6 +12,8 @@ dependencies = [
   "paho-mqtt",
   "pymongo",
   "psycopg2-binary",
+  "anyio>=4.14.2",
+  "certifi>=2026.10.18",
   "requests>=2.33.0",
   "influxdb-client>=1.50.0",
 ]
